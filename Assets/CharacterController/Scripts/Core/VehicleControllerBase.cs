@@ -69,6 +69,13 @@ namespace MotionCore.Vehicle.Core
         [Tooltip("Reverse speed cap (km/h).")]
         [SerializeField] private float maxReverseSpeedKph = 35f;
 
+        [Header("Pedal Response")]
+        [SerializeField, Min(0.1f)] private float throttleRiseRate = 1.4f;
+        [SerializeField, Min(0.1f)] private float throttleReleaseRate = 4f;
+        [SerializeField, Min(0f)] private float directionChangeDelay = 0.25f;
+        [Tooltip("Aerodynamic resistance in N per (m/s) squared; independent of tire grip.")]
+        [SerializeField, Min(0f)] private float aerodynamicDrag = 0.45f;
+
         [Header("Steering")]
         [Tooltip("Steer angle (degrees) when parked/crawling — near full lock.")]
         [SerializeField] private float steerAngleAtZeroSpeed = 32f;
@@ -85,11 +92,18 @@ namespace MotionCore.Vehicle.Core
 
         [Header("Stability")]
         [Tooltip("Speed-scaled downward force for high-speed grip.")]
-        [SerializeField] private float downforce = 50f;
+        [SerializeField] private float downforce = 0f;
 
         private Rigidbody body;
         private float currentSteerAngle;
         private IVehicleSurfaceProvider surfaceProvider;
+        private float appliedThrottle;
+        private int driveDirection = 1;
+        private float directionChangeTime;
+
+        public float AppliedThrottle => appliedThrottle;
+        public float SteeringAngle => currentSteerAngle;
+        public CarInput CurrentInput => InputState;
 
         protected Rigidbody Body => body;
         protected CarInput InputState { get; private set; }
@@ -137,7 +151,7 @@ namespace MotionCore.Vehicle.Core
             }
 
             // Optional surface-aware grip provider (see IVehicleSurfaceProvider).
-            surfaceProvider = GetComponent<IVehicleSurfaceProvider>();
+            surfaceProvider = GetComponentInParent<IVehicleSurfaceProvider>();
 
             // More physics substeps keep WheelColliders stable at speed.
             WheelCollider reference = FindFirstWheel();
@@ -194,7 +208,7 @@ namespace MotionCore.Vehicle.Core
         /// <summary>Total drive torque (Nm) to distribute across the driven wheels.</summary>
         protected virtual float EvaluateMotorTorque(float throttle, float normalizedSpeed)
         {
-            return throttle * maxMotorTorque;
+            return throttle * maxMotorTorque * Mathf.Lerp(1f, 0.45f, normalizedSpeed);
         }
 
         /// <summary>Sideways slip magnitude above which the car is considered drifting.</summary>
@@ -259,46 +273,63 @@ namespace MotionCore.Vehicle.Core
 
         private void ApplyDrive()
         {
-            float throttle = InputState.Throttle;
-            float brakeInput = InputState.Brake;
+            float throttle = Mathf.Clamp01(InputState.Throttle);
+            float brakeInput = Mathf.Clamp01(InputState.Brake);
             bool handbrake = InputState.Handbrake;
 
             int drivenWheels = CountDrivenWheels();
             float drivePerWheel = 0f;
             float serviceBrake = 0f;
 
-            bool movingForward = ForwardSpeed > 0.5f;
-            bool overTopSpeed = SpeedKph >= maxSpeedKph;
-
-            if (throttle > 0.05f && !overTopSpeed)
+            bool hasPedal = Mathf.Max(throttle, brakeInput) > 0.05f;
+            int requestedDirection = brakeInput > throttle ? -1 : 1;
+            bool changingDirection = hasPedal && requestedDirection != driveDirection;
+            if (changingDirection)
             {
-                float total = EvaluateMotorTorque(throttle, NormalizedSpeed);
-                drivePerWheel = drivenWheels > 0 ? total / drivenWheels : 0f;
-            }
-
-            if (brakeInput > 0.05f)
-            {
-                if (movingForward)
+                serviceBrake = Mathf.Max(throttle, brakeInput) * maxBrakeTorque;
+                directionChangeTime = Mathf.Abs(ForwardSpeed) < 0.2f
+                    ? directionChangeTime + Time.fixedDeltaTime : 0f;
+                if (directionChangeTime >= directionChangeDelay)
                 {
-                    serviceBrake = brakeInput * maxBrakeTorque;
-                    drivePerWheel = 0f;
-                }
-                else if (Mathf.Abs(ForwardSpeed) * 3.6f < maxReverseSpeedKph)
-                {
-                    float reverseTotal = brakeInput * maxMotorTorque * reverseTorqueScale;
-                    drivePerWheel = drivenWheels > 0 ? -reverseTotal / drivenWheels : 0f;
+                    driveDirection = requestedDirection;
+                    directionChangeTime = 0f;
+                    changingDirection = false;
                     serviceBrake = 0f;
                 }
-                else
-                {
-                    serviceBrake = brakeInput * maxBrakeTorque;
-                }
+            }
+            else
+            {
+                directionChangeTime = 0f;
             }
 
-            if (throttle <= 0.05f && brakeInput <= 0.05f)
+            // Opposite pedals brake first; reverse engages only after a short stop.
+            float demand = !hasPedal || changingDirection ? 0f
+                : driveDirection > 0 ? throttle : brakeInput;
+            // Both pedals always mean brake, never simultaneous drive and brake.
+            if (throttle > 0.05f && brakeInput > 0.05f)
             {
-                serviceBrake = idleBrakeTorque;
+                demand = 0f;
+                serviceBrake = brakeInput * maxBrakeTorque;
             }
+            appliedThrottle = Mathf.MoveTowards(appliedThrottle, demand,
+                (demand > appliedThrottle ? throttleRiseRate : throttleReleaseRate) * Time.fixedDeltaTime);
+            float speedLimit = Mathf.Max(1f, driveDirection > 0 ? maxSpeedKph : maxReverseSpeedKph);
+            float directionalSpeed = Mathf.Max(0f, ForwardSpeed * driveDirection * 3.6f);
+            float limiter = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(speedLimit * 0.85f, speedLimit, directionalSpeed));
+            if (serviceBrake == 0f && drivenWheels > 0)
+            {
+                drivePerWheel = EvaluateMotorTorque(appliedThrottle, NormalizedSpeed) * limiter
+                    * driveDirection * (driveDirection < 0 ? reverseTorqueScale : 1f) / drivenWheels;
+            }
+            if (!hasPedal)
+                serviceBrake = idleBrakeTorque;
+            // A downhill overspeed is controlled with progressive braking as well.
+            serviceBrake = Mathf.Max(serviceBrake,
+                Mathf.Clamp01((directionalSpeed - speedLimit) / 10f) * maxBrakeTorque * 0.3f);
+
+            Vector3 velocity = body.linearVelocity;
+            body.AddForce(-velocity * (velocity.magnitude * aerodynamicDrag), ForceMode.Force);
 
             for (int i = 0; i < axles.Length; i++)
             {
@@ -426,7 +457,8 @@ namespace MotionCore.Vehicle.Core
 
         private void ApplyAxleAntiRoll(VehicleAxle axle)
         {
-            if (axle.leftWheel == null || axle.rightWheel == null || axle.antiRollForce <= 0f)
+            if (axle.leftWheel == null || axle.rightWheel == null || axle.antiRollForce <= 0f
+                || axle.leftWheel.suspensionDistance <= 0f || axle.rightWheel.suspensionDistance <= 0f)
             {
                 return;
             }
@@ -439,12 +471,12 @@ namespace MotionCore.Vehicle.Core
 
             if (groundedLeft)
             {
-                travelLeft = (-axle.leftWheel.transform.InverseTransformPoint(hitLeft.point).y - axle.leftWheel.radius) / axle.leftWheel.suspensionDistance;
+                travelLeft = Mathf.Clamp01((axle.leftWheel.center.y - axle.leftWheel.transform.InverseTransformPoint(hitLeft.point).y - axle.leftWheel.radius) / axle.leftWheel.suspensionDistance);
             }
 
             if (groundedRight)
             {
-                travelRight = (-axle.rightWheel.transform.InverseTransformPoint(hitRight.point).y - axle.rightWheel.radius) / axle.rightWheel.suspensionDistance;
+                travelRight = Mathf.Clamp01((axle.rightWheel.center.y - axle.rightWheel.transform.InverseTransformPoint(hitRight.point).y - axle.rightWheel.radius) / axle.rightWheel.suspensionDistance);
             }
 
             float antiRoll = (travelLeft - travelRight) * axle.antiRollForce;

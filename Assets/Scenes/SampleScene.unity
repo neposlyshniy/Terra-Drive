@@ -119,63 +119,6 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1001 &50683409
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 17.061073
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.00000007175163
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -4.657492
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: eca564673836bb34f827d35b2beb380c, type: 3}
-      propertyPath: m_Name
-      value: Buggy
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: eca564673836bb34f827d35b2beb380c, type: 3}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -188,6 +131,7 @@ GameObject:
   - component: {fileID: 330585545}
   - component: {fileID: 330585544}
   - component: {fileID: 330585547}
+  - component: {fileID: 330585548}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -262,8 +206,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0.15166786, y: 0, z: 0, w: 0.9884315}
+  m_LocalPosition: {x: 17.061073, y: 3.1799998, z: -11.657492}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -313,6 +257,37 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!114 &330585548
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e8cfb05e5dc4aa98f84ebf2b93d8a74, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MotionCore.Vehicle.Core::MotionCore.Vehicle.Camera.VehicleChaseCamera
+  target: {fileID: 1115789755}
+  views:
+  - name: Chase
+    followOffset: {x: 0, y: 2.7, z: -6}
+    lookAhead: 3.5
+    fieldOfView: 62
+  - name: Far
+    followOffset: {x: 0, y: 6, z: -12}
+    lookAhead: 9
+    fieldOfView: 66
+  - name: Hood
+    followOffset: {x: 0, y: 1.7, z: 0.6}
+    lookAhead: 14
+    fieldOfView: 72
+  positionSharpness: 9
+  rotationSharpness: 8
+  driftLookSide: 0
+  speedFovBoost: 6
+  targetCamera: {fileID: 0}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -489,6 +464,17 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1115789755 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1839970645707683052, guid: 0dc1698094263e8469f527573c318863, type: 3}
+  m_PrefabInstance: {fileID: 6603488466628300877}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca6a56ff659d1c24f89dbb3780641e1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MotionCore.Vehicle.Core::MotionCore.Vehicle.Controllers.BasicCarController
 --- !u!1 &1462300951
 GameObject:
   m_ObjectHideFlags: 0
@@ -597,11 +583,68 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 10, y: 1, z: 10}
+  m_LocalScale: {x: 50, y: 1, z: 50}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &6603488466628300877
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 17.061073
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.17999993
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -4.657492
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7472225623122722974, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: m_Name
+      value: Buggy Vehicle
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 0dc1698094263e8469f527573c318863, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -610,4 +653,4 @@ SceneRoots:
   - {fileID: 410087041}
   - {fileID: 832575519}
   - {fileID: 1462300955}
-  - {fileID: 50683409}
+  - {fileID: 6603488466628300877}

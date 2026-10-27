@@ -1,0 +1,85 @@
+using UnityEngine;
+
+namespace MotionCore.Vehicle.Controllers
+{
+    /// <summary>Maps the imported skinned rig to physical wheels without replacing its bind pose.</summary>
+    [DefaultExecutionOrder(100)]
+    public sealed class BuggyRigVisuals : MonoBehaviour
+    {
+        [System.Serializable]
+        public sealed class WheelBinding
+        {
+            public WheelCollider wheel;
+            public Transform visual;
+            public Vector3 positionOffset;
+            public Quaternion rotationOffset = Quaternion.identity;
+            public Transform hub;
+            public Vector3 hubRestLocal;
+            public Vector3 restWheelLocal;
+            public Transform spring;
+            public Vector3 springRestScale;
+            public float springRestLength;
+            public ArmBinding lowerArm = new ArmBinding();
+            public ArmBinding upperArm = new ArmBinding();
+        }
+
+        [System.Serializable]
+        public sealed class ArmBinding
+        {
+            public Transform pivot;
+            public Quaternion restRotation = Quaternion.identity;
+            public Vector3 restDirection;
+            public Vector3 targetOffset;
+
+            public void Follow(Vector3 wheelPosition, Transform vehicle)
+            {
+                if (pivot == null || restDirection.sqrMagnitude < 0.00001f) return;
+                Vector3 target = wheelPosition + vehicle.TransformVector(targetOffset);
+                Vector3 direction = pivot.parent.InverseTransformDirection(target - pivot.position);
+                if (direction.sqrMagnitude > 0.00001f)
+                    pivot.localRotation = Quaternion.FromToRotation(restDirection, direction) * restRotation;
+            }
+        }
+
+        public WheelBinding[] wheels = new WheelBinding[0];
+        public Transform steeringWheel;
+        public Quaternion steeringRestRotation = Quaternion.identity;
+        private BasicCarController controller;
+
+        private void Awake() => controller = GetComponent<BasicCarController>();
+
+        private void LateUpdate()
+        {
+            foreach (WheelBinding binding in wheels)
+            {
+                if (binding.wheel == null || binding.visual == null) continue;
+                binding.wheel.GetWorldPose(out Vector3 position, out Quaternion rotation);
+                binding.visual.SetPositionAndRotation(position + rotation * binding.positionOffset,
+                    rotation * binding.rotationOffset);
+
+                // The hub follows suspension travel but never inherits tire spin.
+                float travel = transform.InverseTransformPoint(position).y - binding.restWheelLocal.y;
+                if (binding.hub != null)
+                {
+                    Vector3 worldDelta = transform.up * travel;
+                    binding.hub.localPosition = binding.hubRestLocal
+                        + binding.hub.parent.InverseTransformVector(worldDelta);
+                }
+                if (binding.spring != null && binding.springRestLength > 0.01f)
+                {
+                    float length = Mathf.Clamp(binding.springRestLength - travel,
+                        binding.springRestLength * 0.45f, binding.springRestLength * 1.5f);
+                    Vector3 scale = binding.springRestScale;
+                    // This asset's spring geometry runs along local X.
+                    scale.x *= length / binding.springRestLength;
+                    binding.spring.localScale = scale;
+                }
+                binding.lowerArm?.Follow(position, transform);
+                binding.upperArm?.Follow(position, transform);
+            }
+            if (steeringWheel != null && controller != null)
+                steeringWheel.localRotation = steeringRestRotation
+                    * Quaternion.AngleAxis(-controller.SteeringAngle * 5f, Vector3.forward);
+        }
+    }
+}
