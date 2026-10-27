@@ -78,8 +78,18 @@ namespace MotionCore.Vehicle.Controllers
                 binding.upperArm?.Follow(position, transform);
             }
             if (steeringWheel != null && controller != null)
-                steeringWheel.localRotation = steeringRestRotation
-                    * Quaternion.AngleAxis(-controller.SteeringAngle * 5f, Vector3.forward);
+                UpdateSteeringVisual(controller.SteeringAngle);
+        }
+
+        /// <summary>Updates only the steering-wheel rig, also usable by editor previews.</summary>
+        public void UpdateSteeringVisual(float roadWheelAngle)
+        {
+            if (steeringWheel == null) return;
+            // Buggy.fbx's steering shaft runs along the bone's local X. Local Z
+            // swings the whole steering_wheel_b mesh (including its long column)
+            // out of the cockpit instead of spinning it around the shaft.
+            steeringWheel.localRotation = steeringRestRotation
+                * Quaternion.AngleAxis(-roadWheelAngle * 5f, Vector3.right);
         }
     }
 }
