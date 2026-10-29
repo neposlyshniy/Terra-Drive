@@ -10,9 +10,11 @@ using UnityEngine;
 namespace TerraDrive.Editor
 {
     /// <summary>Geometry checks and an editor-only driving test using the production controller.</summary>
-    public static class ForestValleyValidation
+    public static partial class ForestValleyValidation
     {
         public static string Result { get; private set; } = "Not run";
+        // Optional visual QA checkpoint. This pauses the editor, never the saved game logic.
+        public static float PauseAtStation {get;set;}=float.PositiveInfinity;
         private static ForestRoute route;
         private static BasicCarController car;
         private static VehicleInput input;
@@ -21,6 +23,9 @@ namespace TerraDrive.Editor
         private static bool previousBackgroundExecution;
         private static float began, maxSpeed, maxLateral, lastProgressTime, lastProgress, minUp, initialFov, fovError;
         private static int minimumGrounded;
+        private static WheelCollider[] testedWheels;
+        private static float[] leastCompression,mostCompression;
+        private static float maximumPitch,maximumRoll;
 
         [MenuItem("Tools/Terra Drive/Validate Forest Valley Geometry")]
         public static void Inspect()
@@ -69,6 +74,10 @@ namespace TerraDrive.Editor
             body=car.GetComponent<Rigidbody>();
             began=Time.time;lastProgressTime=began;lastProgress=maxSpeed=maxLateral=fovError=0;minUp=1;minimumGrounded=4;
             initialFov=UnityEngine.Camera.main.fieldOfView;
+            testedWheels=car.GetComponentsInChildren<WheelCollider>();
+            leastCompression=Enumerable.Repeat(float.PositiveInfinity,testedWheels.Length).ToArray();
+            mostCompression=Enumerable.Repeat(float.NegativeInfinity,testedWheels.Length).ToArray();
+            maximumPitch=maximumRoll=0;
             Result="Driving: started";
             EditorApplication.update+=Tick;
             EditorApplication.playModeStateChanged+=OnState;
@@ -79,12 +88,24 @@ namespace TerraDrive.Editor
             if(car==null||!EditorApplication.isPlaying){Finish("Interrupted");return;}
             EditorApplication.QueuePlayerLoopUpdate();
             int nearest=route.NearestIndex(body.position);float station=route.distances[nearest];
+            if(station>=PauseAtStation){PauseAtStation=float.PositiveInfinity;EditorApplication.isPaused=true;}
             Vector3 tangent=route.PointAt(Mathf.Min(route.Length,station+1))-route.PointAt(Mathf.Max(0,station-1));tangent.y=0;
             float lateral=Mathf.Abs(Vector3.Dot(body.position-route.points[nearest],Vector3.Cross(Vector3.up,tangent.normalized)));
             maxLateral=Mathf.Max(maxLateral,lateral);maxSpeed=Mathf.Max(maxSpeed,car.SpeedKph);
             minUp=Mathf.Min(minUp,Vector3.Dot(car.transform.up,Vector3.up));
             fovError=Mathf.Max(fovError,Mathf.Abs(UnityEngine.Camera.main.fieldOfView-initialFov));
             if(Time.time-began>1f)minimumGrounded=Mathf.Min(minimumGrounded,car.GroundedWheelCount);
+            maximumPitch=Mathf.Max(maximumPitch,Mathf.Abs(Mathf.Asin(Mathf.Clamp(car.transform.forward.y,-1,1))*Mathf.Rad2Deg));
+            maximumRoll=Mathf.Max(maximumRoll,Mathf.Abs(Mathf.Asin(Mathf.Clamp(car.transform.right.y,-1,1))*Mathf.Rad2Deg));
+            if(Time.time-began>1f)for(int wheel=0;wheel<testedWheels.Length;wheel++)
+            {
+                var wc=testedWheels[wheel];if(!wc.GetGroundHit(out _))continue;
+                wc.GetWorldPose(out var centre,out _);
+                float travel=Vector3.Dot(wc.transform.TransformPoint(wc.center)-centre,wc.transform.up);
+                float compression=Mathf.Clamp(wc.suspensionDistance-travel,0,wc.suspensionDistance);
+                leastCompression[wheel]=Mathf.Min(leastCompression[wheel],compression);
+                mostCompression[wheel]=Mathf.Max(mostCompression[wheel],compression);
+            }
             if(station>lastProgress+0.5f){lastProgress=station;lastProgressTime=Time.time;}
             if(station>=route.Length-3f){Finish("PASS: route completed with production Rigidbody/WheelCollider physics");return;}
             if(Time.time-began>180f||Time.time-lastProgressTime>12f||lateral>3f||minUp<0.65f)
@@ -106,7 +127,13 @@ namespace TerraDrive.Editor
         private static void Finish(string reason)
         {
             EditorApplication.update-=Tick;EditorApplication.playModeStateChanged-=OnState;
+            PauseAtStation=float.PositiveInfinity;
             Result=$"{reason}; progress={lastProgress:F1} m; elapsed={Time.time-began:F1} s; peak speed={maxSpeed:F1} km/h; max lateral error={maxLateral:F3} m; minimum up dot={minUp:F4}; minimum grounded={minimumGrounded}; FOV deviation={fovError:F4}.";
+            if(testedWheels!=null)
+            {
+                var strokes=Enumerable.Range(0,testedWheels.Length).Select(i=>float.IsInfinity(leastCompression[i])?0:mostCompression[i]-leastCompression[i]);
+                Result+=$" Pitch peak={maximumPitch:F2} deg; roll peak={maximumRoll:F2} deg; suspension stroke ranges (m)=[{string.Join(", ",strokes.Select(v=>v.ToString("F3")))}].";
+            }
             if(car!=null)car.SetInput(default);if(input!=null)input.enabled=wasInputEnabled;
             Application.runInBackground=previousBackgroundExecution;car=null;
         }

@@ -13,7 +13,7 @@ using UnityEngine.SceneManagement;
 namespace TerraDrive.Editor
 {
     /// <summary>Deterministic, editor-only terrain/road authoring; no runtime generation cost.</summary>
-    public static class ForestValleyBuilder
+    public static partial class ForestValleyBuilder
     {
         public const string Root = "Assets/TerraDrive/ForestValley";
         public const string ScenePath = "Assets/Scenes/Level01_ForestValley.unity";
@@ -454,6 +454,7 @@ namespace TerraDrive.Editor
         public static void PolishExistingLevel()
         {
             if(EditorApplication.isPlaying)throw new InvalidOperationException("Polish level outside Play Mode.");
+            if(GameObject.Find(RefinementGroup)!=null)throw new InvalidOperationException("The refined scene has authored tree variations; baseline polish would reset them.");
             PrepareSummerAtlas();
             var source=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Hill Rock Mountain Terrain/Prefab/tree_02.prefab");
             var sourceMesh=source.GetComponentInChildren<MeshFilter>().sharedMesh;

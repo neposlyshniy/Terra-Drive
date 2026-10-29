@@ -35,6 +35,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: dc734ba5fc8bcbb4c840e49022a6c75f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _GrassNormal:
+        m_Texture: {fileID: 2800000, guid: cafadd65e62c25f4eb6801c55d437f59, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _GravelMap:
         m_Texture: {fileID: 2800000, guid: 96b1f9036982d1440993cece1349c954, type: 3}
         m_Scale: {x: 1, y: 1}
