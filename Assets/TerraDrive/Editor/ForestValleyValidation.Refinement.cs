@@ -69,6 +69,7 @@ namespace TerraDrive.Editor
         [MenuItem("Tools/Terra Drive/Validate Refined Valley and Boundaries")]
         public static void InspectRefinement()
         {
+            if(GameObject.Find(ForestValleyBuilder.LinearGroup)!=null){InspectLinearValley();RefinementReport=LinearInspection;return;}
             Inspect();string basic=Result;
             var terrain=Terrain.activeTerrain;
             var route=UnityEngine.Object.FindFirstObjectByType<ForestRoute>();

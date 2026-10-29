@@ -454,7 +454,7 @@ namespace TerraDrive.Editor
         public static void PolishExistingLevel()
         {
             if(EditorApplication.isPlaying)throw new InvalidOperationException("Polish level outside Play Mode.");
-            if(GameObject.Find(RefinementGroup)!=null)throw new InvalidOperationException("The refined scene has authored tree variations; baseline polish would reset them.");
+            if(GameObject.Find(RefinementGroup)!=null||GameObject.Find(LinearGroup)!=null)throw new InvalidOperationException("The refined scene has authored tree variations; baseline polish would reset them.");
             PrepareSummerAtlas();
             var source=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Hill Rock Mountain Terrain/Prefab/tree_02.prefab");
             var sourceMesh=source.GetComponentInChildren<MeshFilter>().sharedMesh;

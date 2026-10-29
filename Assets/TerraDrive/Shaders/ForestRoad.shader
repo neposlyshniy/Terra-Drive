@@ -10,6 +10,9 @@ Shader "Terra Drive/Forest Road"
         _GrassNormal("Grass shoulder normal", 2D) = "bump" {}
         _BaseColor("Tint", Color) = (1,1,1,1)
         _TextureScale("Repeats per metre", Float) = 0.24
+        _GrassTextureScale("Shoulder repeats per metre", Float) = 0.2
+        _SurfaceMask("Earth packed AO (G), smoothness (A)", 2D) = "white" {}
+        _UseSurfaceMask("Use earth mask", Float) = 0
         _Cutoff("Cutoff", Float) = 0.5
         _Cull("Cull", Float) = 2
     }
@@ -35,10 +38,13 @@ Shader "Terra Drive/Forest Road"
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
             TEXTURE2D(_GravelNormal); SAMPLER(sampler_GravelNormal);
             TEXTURE2D(_GrassNormal); SAMPLER(sampler_GrassNormal);
+            TEXTURE2D(_SurfaceMask); SAMPLER(sampler_SurfaceMask);
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
                 float _TextureScale;
+                float _GrassTextureScale;
+                float _UseSurfaceMask;
                 float _Cutoff;
                 float _Cull;
             CBUFFER_END
@@ -62,7 +68,7 @@ Shader "Terra Drive/Forest Road"
                 half gravel=saturate(i.color.r), grass=saturate(i.color.g);
                 half3 color=lerp(SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv).rgb,
                     SAMPLE_TEXTURE2D(_GravelMap,sampler_GravelMap,uv).rgb,gravel);
-                float2 grassUV=i.positionWS.xz*0.2;
+                float2 grassUV=i.positionWS.xz*_GrassTextureScale;
                 color=lerp(color,SAMPLE_TEXTURE2D(_GrassMap,sampler_GrassMap,grassUV).rgb,grass)*_BaseColor.rgb;
                 half weather=1+0.055*sin(i.positionWS.x*0.37+i.positionWS.z*0.23)*sin(i.positionWS.z*0.71);
                 color*=lerp(weather,1,grass)*lerp(1,0.72,saturate(i.color.b));
@@ -91,6 +97,12 @@ Shader "Terra Drive/Forest Road"
                 SurfaceData surface=(SurfaceData)0;
                 surface.albedo=color; surface.specular=half3(0.04,0.04,0.04);
                 surface.smoothness=0.08; surface.occlusion=1; surface.alpha=1;
+                if(_UseSurfaceMask>0.5)
+                {
+                    half4 mask=SAMPLE_TEXTURE2D(_SurfaceMask,sampler_SurfaceMask,uv);
+                    surface.smoothness=lerp(clamp(mask.a,0.02,0.28),0.06,saturate(grass+gravel));
+                    surface.occlusion=lerp(mask.g,1,saturate(grass+gravel));
+                }
                 surface.normalTS=normalTS;
                 half4 lit=UniversalFragmentPBR(input,surface);
                 return half4(MixFog(lit.rgb,i.fog),1);

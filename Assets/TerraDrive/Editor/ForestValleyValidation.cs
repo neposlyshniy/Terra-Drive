@@ -26,6 +26,8 @@ namespace TerraDrive.Editor
         private static WheelCollider[] testedWheels;
         private static float[] leastCompression,mostCompression;
         private static float maximumPitch,maximumRoll;
+        private static int peakEditorTriangles,peakEditorBatches,peakEditorSetPass;
+        private static double statisticsAfter;
 
         [MenuItem("Tools/Terra Drive/Validate Forest Valley Geometry")]
         public static void Inspect()
@@ -58,7 +60,7 @@ namespace TerraDrive.Editor
             int badMaterials = renderers.Sum(r => r.sharedMaterials.Count(m => m == null || m.shader == null
                 || m.shader.name == "Hidden/InternalErrorShader" || ShaderUtil.ShaderHasError(m.shader)));
             Result = $"Geometry: length={path.Length:F2} m, maximum grade={maxGrade:F2} degrees, probes={probes}, missing road={missing}, blocked wheel paths={blocked}, minimum road/Terrain clearance={minClearance:F3} m, invalid materials={badMaterials}.";
-            if (missing > 0 || blocked > 0 || minClearance < 0.06f || maxGrade > 12f || badMaterials > 0)
+            if (missing > 0 || blocked > 0 || minClearance < 0.06f || maxGrade > path.designMaxGrade || badMaterials > 0)
                 throw new InvalidOperationException(Result);
         }
 
@@ -78,6 +80,8 @@ namespace TerraDrive.Editor
             leastCompression=Enumerable.Repeat(float.PositiveInfinity,testedWheels.Length).ToArray();
             mostCompression=Enumerable.Repeat(float.NegativeInfinity,testedWheels.Length).ToArray();
             maximumPitch=maximumRoll=0;
+            peakEditorTriangles=peakEditorBatches=peakEditorSetPass=0;
+            statisticsAfter=EditorApplication.timeSinceStartup+1;
             Result="Driving: started";
             EditorApplication.update+=Tick;
             EditorApplication.playModeStateChanged+=OnState;
@@ -87,6 +91,15 @@ namespace TerraDrive.Editor
         {
             if(car==null||!EditorApplication.isPlaying){Finish("Interrupted");return;}
             EditorApplication.QueuePlayerLoopUpdate();
+            // Screenshot rendering changes global editor counters. Ignore paused captures and
+            // the first second after resuming; these still are not isolated device GPU timings.
+            if(EditorApplication.isPaused)statisticsAfter=EditorApplication.timeSinceStartup+1;
+            else if(EditorApplication.timeSinceStartup>statisticsAfter)
+            {
+                peakEditorTriangles=Mathf.Max(peakEditorTriangles,UnityStats.triangles);
+                peakEditorBatches=Mathf.Max(peakEditorBatches,UnityStats.batches);
+                peakEditorSetPass=Mathf.Max(peakEditorSetPass,UnityStats.setPassCalls);
+            }
             int nearest=route.NearestIndex(body.position);float station=route.distances[nearest];
             if(station>=PauseAtStation){PauseAtStation=float.PositiveInfinity;EditorApplication.isPaused=true;}
             Vector3 tangent=route.PointAt(Mathf.Min(route.Length,station+1))-route.PointAt(Mathf.Max(0,station-1));tangent.y=0;
@@ -107,7 +120,7 @@ namespace TerraDrive.Editor
                 mostCompression[wheel]=Mathf.Max(mostCompression[wheel],compression);
             }
             if(station>lastProgress+0.5f){lastProgress=station;lastProgressTime=Time.time;}
-            if(station>=route.Length-3f){Finish("PASS: route completed with production Rigidbody/WheelCollider physics");return;}
+            if(station>=route.Length-0.65f){Finish("PASS: route completed with production Rigidbody/WheelCollider physics");return;}
             if(Time.time-began>180f||Time.time-lastProgressTime>12f||lateral>3f||minUp<0.65f)
             {Finish("FAIL: route test exceeded time, clearance, or stability limits");return;}
             Vector3 target=car.transform.InverseTransformPoint(route.PointAt(station+5f+Mathf.Clamp(car.SpeedKph/12f,0,2)));
@@ -115,7 +128,10 @@ namespace TerraDrive.Editor
             float available=Mathf.Lerp(32f,6f,Mathf.Sqrt(Mathf.Clamp01(car.SpeedKph/95f)));
             float desiredSpeed=station<5f?8f:Mathf.Lerp(14f,9f,Mathf.InverseLerp(5f,18f,Mathf.Abs(desiredAngle)));
             float error=desiredSpeed-car.SpeedKph;
-            var command=new CarInput{Steer=Mathf.Clamp(desiredAngle/available,-1,1),Throttle=Mathf.Clamp(0.12f+error*0.09f,0f,0.6f)};
+            // Grade feed-forward belongs to this editor test driver, never to vehicle physics.
+            Vector3 gradeVector=route.PointAt(station+2f)-route.PointAt(station-2f);
+            float grade=gradeVector.y/Mathf.Max(new Vector2(gradeVector.x,gradeVector.z).magnitude,0.1f);
+            var command=new CarInput{Steer=Mathf.Clamp(desiredAngle/available,-1,1),Throttle=Mathf.Clamp(0.12f+Mathf.Max(0,grade)*2.1f+error*0.09f,0f,0.9f)};
             if(error < -1.5f){command.Throttle=0;command.Brake=Mathf.Clamp01(-error*0.045f);}
             car.SetInput(command);
             Result=$"Driving: {station:F1}/{route.Length:F1} m, speed={car.SpeedKph:F1} km/h, lateral={lateral:F2} m, grounded={car.GroundedWheelCount}";
@@ -134,6 +150,7 @@ namespace TerraDrive.Editor
                 var strokes=Enumerable.Range(0,testedWheels.Length).Select(i=>float.IsInfinity(leastCompression[i])?0:mostCompression[i]-leastCompression[i]);
                 Result+=$" Pitch peak={maximumPitch:F2} deg; roll peak={maximumRoll:F2} deg; suspension stroke ranges (m)=[{string.Join(", ",strokes.Select(v=>v.ToString("F3")))}].";
             }
+            Result+=$" Editor rendering peaks: triangles={peakEditorTriangles}, batches={peakEditorBatches}, SetPass={peakEditorSetPass}; paused screenshots excluded, not an isolated GPU/Quest benchmark.";
             if(car!=null)car.SetInput(default);if(input!=null)input.enabled=wasInputEnabled;
             Application.runInBackground=previousBackgroundExecution;car=null;
         }

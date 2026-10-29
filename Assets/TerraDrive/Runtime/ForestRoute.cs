@@ -8,6 +8,10 @@ namespace TerraDrive.Environment
         public Vector3[] points = new Vector3[0];
         public float[] distances = new float[0];
         public float[] halfWidths = new float[0];
+        public float[] leftLimits = new float[0];
+        public float[] rightLimits = new float[0];
+        public float designMaxGrade = 12f;
+        public float[] inspectionStations = new float[0];
         public float Length => distances.Length == 0 ? 0f : distances[distances.Length - 1];
 
         public Vector3 PointAt(float distance)

@@ -14,7 +14,7 @@ Material:
   m_ValidKeywords: []
   m_InvalidKeywords: []
   m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
+  m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
   stringTagMap: {}
@@ -24,34 +24,40 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 97e29e4c2b41feb449cc05116be7af28, type: 3}
+        m_Texture: {fileID: 2800000, guid: aef3a985a3dfea045bfdaacf85b5977a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 3dfe3f2a35d8f244c8d6be9a744dd1aa, type: 3}
+        m_Texture: {fileID: 2800000, guid: 21b82a84c79c3184d9c5c67f3c6f6146, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _GrassMap:
-        m_Texture: {fileID: 2800000, guid: dc734ba5fc8bcbb4c840e49022a6c75f, type: 3}
+        m_Texture: {fileID: 2800000, guid: ab660e3014206f44997638f91ea84634, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _GrassNormal:
-        m_Texture: {fileID: 2800000, guid: cafadd65e62c25f4eb6801c55d437f59, type: 3}
+        m_Texture: {fileID: 2800000, guid: 18a5a835ecd5980458ab782fdf86211f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _GravelMap:
-        m_Texture: {fileID: 2800000, guid: 96b1f9036982d1440993cece1349c954, type: 3}
+        m_Texture: {fileID: 2800000, guid: 01ce50ca5cda8d8489f2723684f0a796, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _GravelNormal:
-        m_Texture: {fileID: 2800000, guid: 0fc356520130f5644b6d44c25da6cc1a, type: 3}
+        m_Texture: {fileID: 2800000, guid: 794e5d2e561448148b8175536c55b5ec, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SurfaceMask:
+        m_Texture: {fileID: 2800000, guid: 1465af030a9c73240907df094749ce4f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Cull: 2
     - _Cutoff: 0.5
-    - _TextureScale: 0.24
+    - _GrassTextureScale: 0.5
+    - _TextureScale: 0.35
+    - _UseSurfaceMask: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
