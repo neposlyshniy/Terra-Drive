@@ -1,0 +1,387 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Unity.XR.CoreUtils;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.XR;
+using UnityEngine.XR.Management;
+using UnityEngine.XR.OpenXR;
+
+namespace TerraDrive.VR
+{
+    /// <summary>
+    /// One vehicle, two exclusive views. Desktop never initializes OpenXR implicitly.
+    /// The seat anchor carries vehicle motion; only TrackedPoseDriver owns the XR camera pose.
+    /// </summary>
+    [DefaultExecutionOrder(300)]
+    [DisallowMultipleComponent]
+    public sealed class VehicleXRMode : MonoBehaviour
+    {
+        public enum ViewMode { Desktop, VirtualReality, HeadPreview }
+
+        [Header("Startup")]
+        public ViewMode startMode = ViewMode.Desktop;
+        public bool startVRonAndroid = true;
+        public bool showDesktopHelp = true;
+
+        [Header("Existing vehicle references (scene overrides)")]
+        public Camera desktopCamera;
+        public MonoBehaviour desktopCameraFollow;
+        public VehicleXRSeatAnchor seatAnchor;
+
+        [Header("Separate seated XR rig")]
+        public XROrigin origin;
+        public Camera xrCamera;
+        public TrackedPoseDriver headTracking;
+        [Tooltip("Reserved for a future platform motion-compensation provider. Identity for now.")]
+        public Transform motionCompensationSpace;
+        public UniversalRenderPipelineAsset pcVRPipeline;
+        public UniversalRenderPipelineAsset questPipeline;
+
+        public ViewMode ActiveMode { get; private set; } = ViewMode.Desktop;
+        public bool IsTransitioning { get; private set; }
+        public string Status { get; private set; } = "Desktop";
+        public bool IsCalibrated { get; private set; }
+
+        private AudioListener desktopListener, xrListener;
+        private bool originalDesktopEnabled, originalFollowEnabled, originalListenerEnabled;
+        private bool originalDesktopXRRendering;
+        private UniversalAdditionalCameraData desktopData, xrData;
+        private string originalTag;
+        private XRManagerSettings manager;
+        private bool ownsLoader, captured, quitting;
+        private int previousQuality;
+        private RenderPipelineAsset previousPipeline;
+        private bool changedQuality;
+        private readonly List<XRDisplaySubsystem> displays = new();
+        private float previewYaw, previewPitch;
+        private Coroutine transition;
+        private GUIStyle helpStyle;
+
+        private void Awake()
+        {
+            if (desktopCamera == null || origin == null || xrCamera == null || headTracking == null || seatAnchor == null)
+            {
+                Status = "XR rig references missing. Existing desktop view retained.";
+                enabled = false;
+                return;
+            }
+            desktopListener = desktopCamera.GetComponent<AudioListener>();
+            xrListener = xrCamera.GetComponent<AudioListener>();
+            originalDesktopEnabled = desktopCamera.enabled;
+            originalFollowEnabled = desktopCameraFollow != null && desktopCameraFollow.enabled;
+            originalListenerEnabled = desktopListener != null && desktopListener.enabled;
+            desktopData = desktopCamera.GetUniversalAdditionalCameraData();
+            xrData = xrCamera.GetUniversalAdditionalCameraData();
+            originalDesktopXRRendering = desktopData.allowXRRendering;
+            originalTag = desktopCamera.tag;
+            captured = true;
+            // Prevent Unity's automatic camera tracking: TPD is the single head-pose writer.
+#pragma warning disable CS0618 // Unity 6 retains this switch to avoid duplicate legacy/TPD camera pose updates.
+            XRDevice.DisableAutoXRCameraTracking(xrCamera, true);
+#pragma warning restore CS0618
+            desktopData.allowXRRendering = false;
+            ShowDesktop("Desktop — F8: VR, F9: head preview");
+        }
+
+        private IEnumerator Start()
+        {
+            // XR Management requires initialization after graphics and MonoBehaviour.Start.
+            yield return null;
+            var requested = startMode;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (startVRonAndroid) requested = ViewMode.VirtualReality;
+#endif
+            foreach (var argument in System.Environment.GetCommandLineArgs())
+            {
+                if (argument == "-terra-vr") requested = ViewMode.VirtualReality;
+                if (argument == "-terra-desktop") requested = ViewMode.Desktop;
+                if (argument == "-terra-head-preview") requested = ViewMode.HeadPreview;
+            }
+            RequestMode(requested);
+        }
+
+        private void Update()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard != null && !IsTransitioning)
+            {
+                if (keyboard.f8Key.wasPressedThisFrame)
+                    RequestMode(ActiveMode == ViewMode.VirtualReality ? ViewMode.Desktop : ViewMode.VirtualReality);
+                if (keyboard.f9Key.wasPressedThisFrame)
+                    RequestMode(ActiveMode == ViewMode.HeadPreview ? ViewMode.Desktop : ViewMode.HeadPreview);
+                if (keyboard.f10Key.wasPressedThisFrame) RecenterSeatedView();
+            }
+            if (ActiveMode != ViewMode.HeadPreview) return;
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.rightButton.isPressed)
+            {
+                Vector2 delta = mouse.delta.ReadValue();
+                previewYaw = Mathf.Clamp(previewYaw + delta.x * 0.12f, -150f, 150f);
+                previewPitch = Mathf.Clamp(previewPitch - delta.y * 0.12f, -65f, 65f);
+                SetPreviewPose(Vector3.zero, Quaternion.Euler(previewPitch, previewYaw, 0));
+            }
+        }
+
+        public void RequestMode(ViewMode mode)
+        {
+            if (!Application.isPlaying || !isActiveAndEnabled || IsTransitioning) return;
+            transition = StartCoroutine(ChangeMode(mode));
+        }
+
+        private IEnumerator ChangeMode(ViewMode mode)
+        {
+            IsTransitioning = true;
+            StopOwnedXR();
+            RestorePipeline();
+            ShowDesktop("Desktop");
+            if (mode == ViewMode.HeadPreview)
+            {
+                PrepareRig(false);
+                previewYaw = previewPitch = 0;
+                SetPreviewPose(Vector3.zero, Quaternion.identity);
+                ShowXRView(false);
+                ActiveMode = mode;
+                Status = "Head preview (NOT VR) — hold RMB to look, F10: center, F9: desktop";
+            }
+            else if (mode == ViewMode.VirtualReality)
+            {
+                if (!HasWindowsRuntime())
+                    Status = "OpenXR runtime unavailable. Install/activate Quest Link OpenXR at the headset PC. Desktop retained.";
+                else
+                    yield return StartOpenXR();
+            }
+            IsTransitioning = false;
+            transition = null;
+        }
+
+        private IEnumerator StartOpenXR()
+        {
+            manager = XRGeneralSettings.Instance != null ? XRGeneralSettings.Instance.Manager : null;
+            if (manager == null) { Status = "OpenXR settings missing. Desktop retained."; yield break; }
+            if (manager.activeLoader != null)
+            {
+                Status = "Another XR lifecycle owner is active. Desktop retained.";
+                yield break;
+            }
+            Status = "Starting OpenXR... Desktop remains available until tracking is ready.";
+            SelectVRPipeline();
+            OpenXRRuntime.retryInitializationOnFormFactorErrors = false;
+            ownsLoader = true;
+            var initialize = manager.InitializeLoader();
+            string failure = null;
+            while (true)
+            {
+                bool more = false;
+                object current = null;
+                try { more = initialize.MoveNext(); if (more) current = initialize.Current; }
+                catch (Exception exception) { failure = exception.Message; }
+                if (failure != null || !more) break;
+                yield return current;
+            }
+            if (failure != null || manager.activeLoader == null)
+            {
+                FailXR(failure == null ? "No available OpenXR headset/runtime" : "OpenXR initialization failed: " + failure);
+                yield break;
+            }
+            PrepareRig(true);
+            try { manager.StartSubsystems(); }
+            catch (Exception exception) { failure = exception.Message; }
+            if (failure != null) { FailXR("OpenXR startup failed: " + failure); yield break; }
+            float deadline = Time.realtimeSinceStartup + 10f;
+            // Rendering stays on the desktop camera until a real display and tracked head exist.
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                SubsystemManager.GetSubsystems(displays);
+                if (displays.Exists(display => display.running) && HasHeadPose())
+                {
+                    yield return null; // let TPD consume its first full pose
+                    CalibrateOrigin();
+                    ShowXRView(true);
+                    ActiveMode = ViewMode.VirtualReality;
+                    Status = "OpenXR — F8: desktop; F10: seated recenter while stopped";
+                    yield break;
+                }
+                yield return null;
+            }
+            FailXR("Headset display or head tracking unavailable");
+        }
+
+        private void PrepareRig(bool tracked)
+        {
+            seatAnchor.FollowSeat();
+            origin.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            origin.CameraFloorOffsetObject.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            xrCamera.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            headTracking.enabled = tracked;
+            origin.enabled = tracked;
+            origin.gameObject.SetActive(true);
+            xrCamera.enabled = false;
+            if (xrListener != null) xrListener.enabled = false;
+            xrCamera.tag = "Untagged";
+            xrData.allowXRRendering = tracked;
+            IsCalibrated = false;
+        }
+
+        private void ShowXRView(bool stereo)
+        {
+            desktopCamera.enabled = false;
+            if (desktopCameraFollow != null) desktopCameraFollow.enabled = false;
+            if (desktopListener != null) desktopListener.enabled = false;
+            desktopCamera.tag = "Untagged";
+            xrCamera.tag = "MainCamera";
+            xrCamera.enabled = true;
+            if (xrListener != null) xrListener.enabled = true;
+            // Neither FOV nor tracked transforms are modified in VR.
+            if (!stereo) xrCamera.fieldOfView = desktopCamera.fieldOfView;
+        }
+
+        private void ShowDesktop(string message)
+        {
+            if (!captured) return;
+            xrCamera.enabled = false;
+            if (xrListener != null) xrListener.enabled = false;
+            xrCamera.tag = "Untagged";
+            headTracking.enabled = false;
+            origin.enabled = false;
+            origin.gameObject.SetActive(false);
+            desktopCamera.tag = originalTag;
+            desktopCamera.enabled = originalDesktopEnabled;
+            if (desktopListener != null) desktopListener.enabled = originalListenerEnabled;
+            if (desktopCameraFollow != null) desktopCameraFollow.enabled = originalFollowEnabled;
+            ActiveMode = ViewMode.Desktop;
+            IsCalibrated = false;
+            Status = message;
+        }
+
+        private bool HasHeadPose()
+        {
+            var state = headTracking.trackingStateInput.action;
+            return state != null && state.enabled && (state.ReadValue<int>() & 3) == 3;
+        }
+
+        private void CalibrateOrigin()
+        {
+            // Cancel only the initial seated position and yaw, retaining pitch/roll and future head motion.
+            var rawPosition = origin.transform.InverseTransformPoint(xrCamera.transform.position);
+            var rawRotation = Quaternion.Inverse(origin.transform.rotation) * xrCamera.transform.rotation;
+            Vector3 forward = rawRotation * Vector3.forward;
+            float yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+            Quaternion alignment = Quaternion.Euler(0, -yaw, 0);
+            origin.transform.localRotation = alignment;
+            origin.transform.localPosition = -(alignment * rawPosition);
+            IsCalibrated = true;
+        }
+
+        public void RecenterSeatedView()
+        {
+            if (ActiveMode == ViewMode.HeadPreview)
+            {
+                previewYaw = previewPitch = 0;
+                SetPreviewPose(Vector3.zero, Quaternion.identity);
+                return;
+            }
+            if (ActiveMode != ViewMode.VirtualReality || !HasHeadPose()) return;
+            var vehicleBody = seatAnchor.seat != null ? seatAnchor.seat.GetComponentInParent<Rigidbody>() : null;
+            if (vehicleBody != null && vehicleBody.linearVelocity.sqrMagnitude > 0.25f)
+            { Status = "Stop the buggy before seated recenter (F10)."; return; }
+            CalibrateOrigin();
+            Status = "OpenXR — seated view centered";
+        }
+
+        /// <summary>Desktop-only cockpit/pose check, not a simulated OpenXR display.</summary>
+        public void SetPreviewPose(Vector3 position, Quaternion rotation)
+        {
+            if (headTracking.enabled) return;
+            xrCamera.transform.SetLocalPositionAndRotation(Vector3.ClampMagnitude(position, 0.35f), rotation);
+        }
+
+        private void SelectVRPipeline()
+        {
+            previousQuality = QualitySettings.GetQualityLevel();
+            previousPipeline = QualitySettings.renderPipeline;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            const string qualityName = "Quest3 VR";
+            var pipeline = questPipeline;
+#else
+            const string qualityName = "PCVR";
+            var pipeline = pcVRPipeline;
+#endif
+            int index = Array.IndexOf(QualitySettings.names, qualityName);
+            if (index >= 0) QualitySettings.SetQualityLevel(index, true);
+            if (pipeline != null) QualitySettings.renderPipeline = pipeline;
+            changedQuality = true;
+        }
+
+        private void RestorePipeline()
+        {
+            if (!changedQuality) return;
+            QualitySettings.SetQualityLevel(previousQuality, true);
+            QualitySettings.renderPipeline = previousPipeline;
+            changedQuality = false;
+        }
+
+        private void FailXR(string message)
+        {
+            StopOwnedXR();
+            RestorePipeline();
+            ShowDesktop(message + ". Desktop retained; retry with F8 after connecting Quest Link.");
+            Debug.Log("Terra Drive: " + Status, this);
+        }
+
+        private void StopOwnedXR()
+        {
+            if (!ownsLoader || manager == null) return;
+            // Failed InitializeLoader leaves isInitializationComplete false. It must not be deinitialized.
+            // DeinitializeLoader already stops subsystems; do not stop the native session twice.
+            if (manager.isInitializationComplete) manager.DeinitializeLoader();
+            ownsLoader = false;
+        }
+
+        private static bool HasWindowsRuntime()
+        {
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            // Skip native initialization entirely on PCs without an OpenXR runtime.
+            string overridePath = System.Environment.GetEnvironmentVariable("XR_RUNTIME_JSON");
+            if (!string.IsNullOrEmpty(overridePath)) return System.IO.File.Exists(overridePath);
+            try
+            {
+                return WindowsOpenXRRuntime.IsConfigured();
+            }
+            catch (Exception) { return false; }
+#else
+            return true;
+#endif
+        }
+
+        private void OnGUI()
+        {
+            if (!showDesktopHelp || ActiveMode == ViewMode.VirtualReality) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            return; // Desktop IMGUI is not a stereo/world-space VR interface.
+#else
+            helpStyle ??= new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter };
+            GUI.Box(new Rect(12, 12, Mathf.Min(Screen.width - 24, 680), 72),
+                "Terra Drive | " + Status + "\nW/S: drive/brake | A/D: steer | Space: handbrake | F8: VR | F9: head preview", helpStyle);
+#endif
+        }
+
+        private void OnApplicationQuit() { quitting = true; Shutdown(); }
+        private void OnDisable() { if (captured && !quitting) Shutdown(); }
+
+        private void Shutdown()
+        {
+            if (transition != null) StopCoroutine(transition);
+            transition = null;
+            IsTransitioning = false;
+            StopOwnedXR();
+            RestorePipeline();
+            ShowDesktop("Desktop");
+            if (desktopData != null) desktopData.allowXRRendering = originalDesktopXRRendering;
+        }
+    }
+}
