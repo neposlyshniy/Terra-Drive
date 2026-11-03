@@ -19,6 +19,13 @@ namespace TerraDrive.Input.Moza
         [Range(-1, 1)] public float simulatedSteering;
         [Range(0, 1)] public float simulatedThrottle, simulatedBrake, simulatedHandbrake;
         public bool simulatedHandbrakeButton;
+        [HideInInspector] public ulong simulatedButtonsLow, simulatedButtonsHigh;
+        public bool TryGetButtons(out MozaButtonFrame frame)
+        {
+            frame = device is IMozaButtonDevice buttons ? buttons.Buttons : default;
+            return OwnsInput && mode != DrivingInputMode.Keyboard && !paused && !editorPaused && calibration != null
+                && frame.Fresh(MotionClock.Now, calibration.staleAfterSeconds);
+        }
         public DrivingInputMode Mode { get => mode; set { if (mode == value) return; mode = value; selector.Reset(); latest = default; if (mode == DrivingInputMode.Keyboard) StopDevice(); } }
         public DrivingInputSource Selected => selector.Selected;
         public bool WaitingForRelease => selector.WaitingForRelease;
@@ -71,6 +78,7 @@ namespace TerraDrive.Input.Moza
             {
                 sim.Connected = simulatedConnected; sim.Steering = simulatedSteering; sim.Throttle = simulatedThrottle;
                 sim.Brake = simulatedBrake; sim.Handbrake = simulatedHandbrake; sim.HandbrakeButton = simulatedHandbrakeButton; sim.Freeze = freezeSimulator;
+                sim.ButtonsLow = simulatedButtonsLow; sim.ButtonsHigh = simulatedButtonsHigh;
             }
             latest = device?.Poll(MotionClock.Now) ?? default;
         }

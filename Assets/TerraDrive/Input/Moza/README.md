@@ -1,5 +1,7 @@
 # Terra Drive — Keyboard / MOZA / Auto
 
+Дополнение для посадки: адаптер теперь предоставляет отдельный свежий снимок кнопок без дополнительного опроса SDK; Diagnostics показывает их номера. Привязки F6-функций изначально пусты. См. [CockpitPresence.md](../../VR/CockpitPresence.md). Управление осями и Force Feedback не изменены.
+
 Unity 6000.3.17f1 / URP, `vr-development`. Интеграция ввода, без Force Feedback и аппаратного вывода 4DOF.
 
 ## Запуск дома

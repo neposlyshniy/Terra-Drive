@@ -27,6 +27,15 @@ namespace TerraDrive.Input.Moza.Editor
             EditorGUILayout.LabelField("SDK", source.SdkStatus);
             EditorGUILayout.LabelField("Подключение", source.DeviceState.ToString());
             EditorGUILayout.LabelField("Текущий ввод", source.Selected.ToString());
+            if (source.TryGetButtons(out var buttonFrame))
+            {
+                var names = new System.Text.StringBuilder();
+                for (int i = 1; i < 128; i++) if (buttonFrame.Held(i)) { if (names.Length > 0) names.Append(", "); names.Append(i); }
+                EditorGUILayout.LabelField("Нажатые кнопки SDK (1–127)", names.Length == 0 ? "—" : names.ToString());
+            }
+            else EditorGUILayout.LabelField("Кнопки SDK", "Нет свежего снимка; Keyboard не опрашивает SDK");
+            var seatButtons = Object.FindFirstObjectByType<TerraDrive.VR.MozaSeatButtons>();
+            if (seatButtons != null && !string.IsNullOrEmpty(seatButtons.Error)) EditorGUILayout.HelpBox(seatButtons.Error, MessageType.Warning);
             EditorGUILayout.LabelField("Владелец ввода", !EditorApplication.isPlaying ? "Play остановлен" : source.OwnsInput ? "Единственный выбор источника" : "Не привязан / конфликт");
             if (source.Mode != DrivingInputMode.Keyboard && source.DeviceState == MozaDeviceState.NoDevice)
                 EditorGUILayout.HelpBox(source.backend == MozaBackend.SoftwareSimulator ? "Имитируемое устройство отключено. Это программный тест, SDK не используется." : "Руль MOZA не обнаружен. Проверьте подключение устройства и MOZA Pit House.", MessageType.Warning);

@@ -21,7 +21,7 @@ namespace TerraDrive.Input.Moza
     }
 
     /// <summary>One explicit SDK session, polled on the Unity main thread like the imported manager.</summary>
-    public sealed class WindowsMozaDevice : IMozaInputDevice
+    public sealed class WindowsMozaDevice : IMozaInputDevice, IMozaButtonDevice
     {
         private static WindowsMozaDevice owner;
         public static bool HasOwner => owner != null;
@@ -32,6 +32,7 @@ namespace TerraDrive.Input.Moza
         public bool IsStarted => installed && !disposed;
         public MozaDeviceState State { get; private set; }
         public string Error { get; private set; }
+        public MozaButtonFrame Buttons { get; private set; }
         public WindowsMozaDevice(IMozaSdkApi api) => this.api = api ?? throw new ArgumentNullException(nameof(api));
         public bool Start()
         {
@@ -56,10 +57,15 @@ namespace TerraDrive.Input.Moza
                 {
                     State = error == ERRORCODE.NODEVICES ? MozaDeviceState.NoDevice
                         : error == ERRORCODE.PITHOUSENOTREADY ? MozaDeviceState.PitHouseNotReady : MozaDeviceState.Faulted;
-                    Error = "MOZA SDK: " + error; return default;
+                    Error = "MOZA SDK: " + error; Buttons = default; return default;
                 }
                 State = MozaDeviceState.Connected;
                 Error = error == ERRORCODE.COLLECTIONCYCLEDATALOSS ? "SDK cycle data loss: axes accepted as in imported manager; button transitions may be lost." : null;
+                ulong low = 0, high = 0;
+                if (data.buttons != null && error == ERRORCODE.NORMAL)
+                    for (int i = 1; i < Math.Min(128, data.buttons.Length); i++)
+                        if (data.buttons[i].LastPressState()) { if (i < 64) low |= 1UL << i; else high |= 1UL << (i - 64); }
+                Buttons = new MozaButtonFrame(low, high, sequence + 1, now, data.buttons != null && error == ERRORCODE.NORMAL);
                 // These exact signed HID conventions are used by the imported MozaWheelManager.
                 // Use the axis, not a guessed physical wheel angle/range or a particular device model.
                 return new MozaSample(Math.Max(-1, Math.Min(1, data.steeringWheelAxle / 32767f)),
@@ -79,6 +85,7 @@ namespace TerraDrive.Input.Moza
         {
             if (disposed) return;
             disposed = true;
+            Buttons = default;
             try { if (installed) api.Remove(); }
             catch (Exception exception)
             {

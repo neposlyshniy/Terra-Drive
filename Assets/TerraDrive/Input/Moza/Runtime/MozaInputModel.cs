@@ -9,6 +9,19 @@ namespace TerraDrive.Input.Moza
     public enum MozaDeviceState { Stopped, Ready, Connected, NoDevice, PitHouseNotReady, Faulted, Unsupported }
     public enum DrivingInputSource { None, Keyboard, MOZA }
 
+    public readonly struct MozaButtonFrame
+    {
+        public readonly ulong Low, High;
+        public readonly long Sequence;
+        public readonly double Timestamp;
+        public readonly bool Valid;
+        public MozaButtonFrame(ulong low, ulong high, long sequence, double timestamp, bool valid)
+        { Low = low; High = high; Sequence = sequence; Timestamp = timestamp; Valid = valid; }
+        public bool Held(int number) => number > 0 && number < 128 && (number < 64 ? (Low & (1UL << number)) != 0 : (High & (1UL << (number - 64))) != 0);
+        public bool Fresh(double now, double timeout) => Valid && Sequence > 0 && MozaSample.Finite(now) && MozaSample.Finite(Timestamp) && now >= Timestamp && now - Timestamp <= timeout;
+    }
+    public interface IMozaButtonDevice { MozaButtonFrame Buttons { get; } }
+
     public readonly struct MozaSample
     {
         public readonly float Steering, Throttle, Brake, Handbrake;
@@ -126,13 +139,15 @@ namespace TerraDrive.Input.Moza
     }
 
     /// <summary>Isolated software data; never uses vendor static state or calls the SDK.</summary>
-    public sealed class SimulatedMozaDevice : IMozaInputDevice
+    public sealed class SimulatedMozaDevice : IMozaInputDevice, IMozaButtonDevice
     {
         public bool IsStarted => State != MozaDeviceState.Stopped;
         public MozaDeviceState State { get; private set; }
         public string Error => null;
         public float Steering, Throttle, Brake, Handbrake;
         public bool Connected, HandbrakeButton, Freeze;
+        public ulong ButtonsLow, ButtonsHigh;
+        public MozaButtonFrame Buttons { get; private set; }
         private long sequence;
         private MozaSample last;
         public bool Start() { State = MozaDeviceState.Ready; return true; }
@@ -140,8 +155,9 @@ namespace TerraDrive.Input.Moza
         {
             if (Freeze) return last;
             State = Connected ? MozaDeviceState.Connected : MozaDeviceState.NoDevice;
+            Buttons = new MozaButtonFrame(ButtonsLow, ButtonsHigh, sequence + 1, now, Connected);
             return last = new MozaSample(Steering, Throttle, Brake, Handbrake, HandbrakeButton, Connected, ++sequence, now);
         }
-        public void Dispose() { State = MozaDeviceState.Stopped; last = default; }
+        public void Dispose() { State = MozaDeviceState.Stopped; last = default; Buttons = default; }
     }
 }

@@ -20,7 +20,34 @@ namespace MotionCore.Vehicle.Input
 
         private VehicleControllerBase vehicle;
         private IVehicleInputSource source;
+        private object controlLock;
+        private bool waitForRelease;
         public bool HasSelectedSource => source != null;
+        public bool ControlsLocked => controlLock != null || waitForRelease;
+        public bool HasControlLock(object owner) => ReferenceEquals(controlLock, owner);
+        public bool TryLockControls(object owner)
+        {
+            if (owner == null || (controlLock != null && !ReferenceEquals(controlLock, owner))) return false;
+            controlLock = owner;
+            if (vehicle != null) vehicle.SetInput(ParkedInput());
+            return true;
+        }
+        public void UnlockControls(object owner)
+        {
+            if (!ReferenceEquals(controlLock, owner)) return;
+            controlLock = null; waitForRelease = true;
+            if (vehicle != null) vehicle.SetInput(ParkedInput());
+        }
+        private static CarInput ParkedInput() => new CarInput { Handbrake = true };
+        private CarInput SelectCommand()
+        {
+            var command = source == null ? ReadInput() : source.ReadVehicleInput(ReadKeyboardOnly());
+            if (controlLock != null) return ParkedInput();
+            if (!waitForRelease) return command;
+            if (command.Throttle <= 0.02f && command.Brake <= 0.02f && Mathf.Abs(command.Steer) <= 0.1f && !command.Handbrake)
+                waitForRelease = false;
+            return ParkedInput(); // one final neutral step before normal driving
+        }
 
         public bool ClaimSource(IVehicleInputSource candidate)
         {
@@ -47,13 +74,13 @@ namespace MotionCore.Vehicle.Input
                 return;
             }
 
-            vehicle.SetInput(source == null ? ReadInput() : source.ReadVehicleInput(ReadKeyboardOnly()));
+            vehicle.SetInput(SelectCommand());
         }
 
         // Recheck expiry before physics resumes after a long frame. No SDK call occurs here.
         private void FixedUpdate()
         {
-            if (vehicle != null && source != null) vehicle.SetInput(source.ReadVehicleInput(ReadKeyboardOnly()));
+            if (vehicle != null && (source != null || ControlsLocked)) vehicle.SetInput(SelectCommand());
         }
 
         private void OnDisable() { if (vehicle != null) vehicle.SetInput(default); }
