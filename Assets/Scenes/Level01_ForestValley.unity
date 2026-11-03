@@ -27126,6 +27126,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
   m_PrefabInstance: {fileID: 106242386}
   m_PrefabAsset: {fileID: 0}
+--- !u!54 &106242388 stripped
+Rigidbody:
+  m_CorrespondingSourceObject: {fileID: 9023415800555502165, guid: 0dc1698094263e8469f527573c318863, type: 3}
+  m_PrefabInstance: {fileID: 106242386}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &106655044
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -162577,6 +162582,73 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.2, y: 36, z: 2.8374271}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &629505094
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 629505096}
+  - component: {fileID: 629505095}
+  m_Layer: 0
+  m_Name: Buggy motion telemetry - MEMORY ONLY
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &629505095
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 629505094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: caf70014df45bd74b880b04cae7ebece, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: TerraDrive.Motion::TerraDrive.Motion.VehicleMotionTelemetry
+  body: {fileID: 106242388}
+  mode: 1
+  processing:
+    applyTestLimits: 1
+    pitch:
+      smoothingSeconds: 0.08
+      testAbsoluteLimit: 90
+    roll:
+      smoothingSeconds: 0.08
+      testAbsoluteLimit: 90
+    yaw:
+      smoothingSeconds: 0.08
+      testAbsoluteLimit: 360
+    surge:
+      smoothingSeconds: 0.08
+      testAbsoluteLimit: 30
+    sway:
+      smoothingSeconds: 0.08
+      testAbsoluteLimit: 30
+    heave:
+      smoothingSeconds: 0.08
+      testAbsoluteLimit: 30
+  staleAfterSeconds: 0.25
+--- !u!4 &629505096
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 629505094}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &630135094
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -540789,3 +540861,4 @@ SceneRoots:
   - {fileID: 1627698149}
   - {fileID: 514694227}
   - {fileID: 44480525}
+  - {fileID: 629505096}
