@@ -7,6 +7,7 @@ using UnityEngine.InputSystem;
 
 namespace MotionCore.Vehicle.Input
 {
+    [DefaultExecutionOrder(-200)]
     public sealed class VehicleInput : MonoBehaviour
     {
         private const string HorizontalAxis = "Horizontal";
@@ -18,6 +19,21 @@ namespace MotionCore.Vehicle.Input
         [SerializeField] private bool readGamepad = true;
 
         private VehicleControllerBase vehicle;
+        private IVehicleInputSource source;
+        public bool HasSelectedSource => source != null;
+
+        public bool ClaimSource(IVehicleInputSource candidate)
+        {
+            if (candidate == null || (source != null && !ReferenceEquals(source, candidate))) return false;
+            source = candidate; return true;
+        }
+
+        public void ReleaseSource(IVehicleInputSource candidate)
+        {
+            if (!ReferenceEquals(source, candidate)) return;
+            source = null;
+            if (vehicle != null) vehicle.SetInput(default);
+        }
 
         private void Awake()
         {
@@ -31,7 +47,30 @@ namespace MotionCore.Vehicle.Input
                 return;
             }
 
-            vehicle.SetInput(ReadInput());
+            vehicle.SetInput(source == null ? ReadInput() : source.ReadVehicleInput(ReadKeyboardOnly()));
+        }
+
+        // Recheck expiry before physics resumes after a long frame. No SDK call occurs here.
+        private void FixedUpdate()
+        {
+            if (vehicle != null && source != null) vehicle.SetInput(source.ReadVehicleInput(ReadKeyboardOnly()));
+        }
+
+        private void OnDisable() { if (vehicle != null) vehicle.SetInput(default); }
+
+        public CarInput ReadKeyboardOnly()
+        {
+            CarInput input = default;
+#if ENABLE_INPUT_SYSTEM
+            ApplyKeyboardInput(ref input, Keyboard.current);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            input.Throttle = UnityEngine.Input.GetKey(KeyCode.W) || UnityEngine.Input.GetKey(KeyCode.UpArrow) ? 1 : 0;
+            input.Brake = UnityEngine.Input.GetKey(KeyCode.S) || UnityEngine.Input.GetKey(KeyCode.DownArrow) ? 1 : 0;
+            input.Steer = (UnityEngine.Input.GetKey(KeyCode.D) || UnityEngine.Input.GetKey(KeyCode.RightArrow) ? 1 : 0)
+                - (UnityEngine.Input.GetKey(KeyCode.A) || UnityEngine.Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
+            input.Handbrake = UnityEngine.Input.GetKey(KeyCode.Space);
+#endif
+            return input;
         }
 
         private CarInput ReadInput()

@@ -27131,6 +27131,17 @@ Rigidbody:
   m_CorrespondingSourceObject: {fileID: 9023415800555502165, guid: 0dc1698094263e8469f527573c318863, type: 3}
   m_PrefabInstance: {fileID: 106242386}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &106242389 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1108941715092508790, guid: 0dc1698094263e8469f527573c318863, type: 3}
+  m_PrefabInstance: {fileID: 106242386}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f8f28f92dfc4e6c88b64ee2e9c6a9da, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MotionCore.Vehicle.Core::MotionCore.Vehicle.Input.VehicleInput
 --- !u!1001 &106655044
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -252846,6 +252857,85 @@ CapsuleCollider:
   m_Height: 11.40412
   m_Direction: 1
   m_Center: {x: 0, y: 5.4924617, z: 0}
+--- !u!1 &1020026651
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1020026653}
+  - component: {fileID: 1020026652}
+  m_Layer: 0
+  m_Name: Buggy input - Keyboard MOZA Auto
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1020026652
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1020026651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca5ab5d8645bd8a458746aff4e97109c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Input.Moza.MozaDrivingInput
+  vehicleInput: {fileID: 106242389}
+  mode: 0
+  backend: 0
+  calibration:
+    steeringLeft: -1
+    steeringCenter: 0
+    steeringRight: 1
+    steeringDeadZone: 0.02
+    steeringSensitivity: 1
+    invertSteering: 0
+    throttle:
+      minimum: 0
+      maximum: 1
+      invert: 0
+      deadZone: 0.03
+    brake:
+      minimum: 0
+      maximum: 1
+      invert: 0
+      deadZone: 0.03
+    handbrake:
+      minimum: 0
+      maximum: 1
+      invert: 0
+      deadZone: 0.03
+    useHandbrake: 0
+    handbrakeThreshold: 0.5
+    staleAfterSeconds: 0.25
+  simulatedConnected: 0
+  freezeSimulator: 0
+  simulatedSteering: 0
+  simulatedThrottle: 0
+  simulatedBrake: 0
+  simulatedHandbrake: 0
+  simulatedHandbrakeButton: 0
+--- !u!4 &1020026653
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1020026651}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1020816700
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -540879,3 +540969,4 @@ SceneRoots:
   - {fileID: 514694227}
   - {fileID: 44480525}
   - {fileID: 629505096}
+  - {fileID: 1020026653}
