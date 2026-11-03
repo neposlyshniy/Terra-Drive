@@ -31,7 +31,7 @@ namespace TerraDrive.Motion.Editor
 #if UNITY_EDITOR_WIN
             if (MOZA.MozaWheelManager.AutoCreate) throw new InvalidOperationException("MOZA auto-start was not suppressed.");
 #endif
-            return "PASS: managed MOZA bootstrap suppressed; no imported hardware components in loaded scenes. No output implementation in motion runtime.";
+            return "PASS: MOZA bootstrap suppressed; no imported hardware components. Only explicitly started test-namespace IPC is permitted.";
         }
 
         private static void OnPlayState(PlayModeStateChange change)
@@ -43,6 +43,7 @@ namespace TerraDrive.Motion.Editor
             }
             if (change == PlayModeStateChange.ExitingPlayMode)
             {
+                foreach (var transport in Resources.FindObjectsOfTypeAll<MotionTestTransport>().Where(t => t.gameObject.scene.IsValid())) transport.StopTest();
                 var sources = Sources();
                 foreach (var source in sources) source.StopPreview();
                 SessionState.SetString("TerraDrive.Motion.StopAudit", Newtonsoft.Json.JsonConvert.SerializeObject(new
@@ -58,7 +59,10 @@ namespace TerraDrive.Motion.Editor
         }
 
         private static void OnPause(PauseState state)
-        { foreach (var source in Sources()) source.NotifyEditorPaused(state == PauseState.Paused); }
+        {
+            foreach (var source in Sources()) source.NotifyEditorPaused(state == PauseState.Paused);
+            foreach (var transport in Resources.FindObjectsOfTypeAll<MotionTestTransport>().Where(t => t.gameObject.scene.IsValid())) transport.NotifyEditorPaused(state == PauseState.Paused);
+        }
 
         private static VehicleMotionTelemetry[] Sources() => Resources.FindObjectsOfTypeAll<VehicleMotionTelemetry>()
             .Where(s => s != null && s.gameObject.scene.IsValid()).ToArray();
@@ -83,6 +87,22 @@ namespace TerraDrive.Motion.Editor
             EditorSceneManager.SaveScene(scene);
             Selection.activeGameObject = root;
             MotionTelemetryWindow.Open();
+        }
+
+        [MenuItem("Tools/Terra Drive/Motion/Add TEST shared-memory transport")]
+        public static void AddTestTransport()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play first.");
+            var scene = SceneManager.GetActiveScene();
+            if (scene.path != "Assets/Scenes/Level01_ForestValley.unity" || scene.isDirty)
+                throw new InvalidOperationException("Open a saved Forest Valley scene.");
+            Preflight();
+            var source = Sources().Single();
+            if (source.GetComponent<MotionTestTransport>() != null) throw new InvalidOperationException("TEST transport already exists.");
+            var transport = Undo.AddComponent<MotionTestTransport>(source.gameObject);
+            transport.source = source;
+            EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
+            Selection.activeGameObject = source.gameObject;
         }
     }
 }

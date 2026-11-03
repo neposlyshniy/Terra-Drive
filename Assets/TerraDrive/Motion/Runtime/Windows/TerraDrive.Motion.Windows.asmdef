@@ -1,0 +1,14 @@
+{
+  "name": "TerraDrive.Motion.Windows",
+  "rootNamespace": "TerraDrive.Motion.Windows",
+  "references": ["TerraDrive.Motion"],
+  "includePlatforms": ["Editor", "WindowsStandalone64"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}
