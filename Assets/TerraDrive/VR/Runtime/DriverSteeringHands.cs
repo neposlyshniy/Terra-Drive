@@ -12,6 +12,9 @@ namespace TerraDrive.VR
         internal int anchorVersion=-1,departureVersion;
         internal Vector3 departure;
         internal Quaternion departureRotation;
+        internal Vector3 freePosition;
+        internal Quaternion freeRotation;
+        public float AirborneTargetError {get;internal set;}
     }
 
     [DisallowMultipleComponent]
@@ -38,6 +41,8 @@ namespace TerraDrive.VR
         public bool Ready=>steering&&left.Ready&&right.Ready;
         public float LastPalmStep {get;private set;}
         public float ForearmCrossingBlend {get;private set;}
+        public float LastWheelStep {get;private set;}
+        private float lastSolvedWheel;
         private bool initialized,hadPalm;
         private Vector3 lastLeftLocal,lastRightLocal;
         private void OnValidate()
@@ -63,13 +68,14 @@ namespace TerraDrive.VR
             }
             Planner.threshold=Safe(regripThreshold,65);Planner.anticipation=Safe(regripAnticipation,45);
             Planner.animationSpeed=Safe(animationSpeed,1);Planner.transferSeconds=Safe(transferSeconds,.30f);
-            // Bound only visual progress after a pause/hitch. A held grip still follows the exact
-            // wheel Transform; the vehicle's time step, suspension and tracking are untouched.
-            float dt=Application.isPlaying?Mathf.Min(Time.deltaTime,.02f):1f/60;
-            if(dt>0)Planner.Step(WheelAngle,dt,steering.RequestedSteeringAngle-WheelAngle);
+            // Only observe actual wheel motion. No requested input, no feedback to steering.
+            float dt=Application.isPlaying?Mathf.Min(Time.deltaTime,.05f):1f/60;
+            LastWheelStep=hadPalm?Mathf.Abs(WheelAngle-lastSolvedWheel):0;lastSolvedWheel=WheelAngle;
+            Planner.requireContactFeedback=true;
+            if(dt>0)Planner.Step(WheelAngle,dt);
             float crossed=Vector3.Dot(left.Palm-right.Palm,pose.DriverSpace.right);
             float separation=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.12f,.07f,crossed))*Mathf.Clamp01(Safe(forearmCrossingSeparation,.6f));
-            ForearmCrossingBlend=Mathf.MoveTowards(ForearmCrossingBlend,separation,Mathf.Clamp(dt,0,.05f)*6);
+            ForearmCrossingBlend=Mathf.MoveTowards(ForearmCrossingBlend,separation,dt*(8+Mathf.Min(4,Planner.PlanningSpeed*.003f)));
             Transform wheel=steering.steeringWheel;
             Vector3 center=wheel.InverseTransformPoint((pose.Left.position+pose.Right.position)*.5f);
             Vector3 radial=wheel.InverseTransformPoint(pose.Right.position)-center;
@@ -91,9 +97,11 @@ namespace TerraDrive.VR
             Vector3 elbowHint=hint?hint.position:driver.position-driver.up;
             if(hand.DepartureVersion!=grip.departureVersion)
             {
-                Vector3 start=wheel.TransformPoint(center+Quaternion.AngleAxis(hand.Anchor,Vector3.right)*radial);
+                // Also handles a mid-air reversal: begin at the real palm, never its old rim point.
+                Vector3 start=arm.Palm;
                 grip.departure=body.InverseTransformPoint(start);
-                grip.departureRotation=Quaternion.Inverse(body.rotation)*(wheel.rotation*grip.WheelLocalRotation);
+                grip.departureRotation=Quaternion.Inverse(body.rotation)*arm.hand.rotation;
+                grip.freePosition=grip.departure;grip.freeRotation=grip.departureRotation;
                 grip.departureVersion=hand.DepartureVersion;
             }
             float anchor=hand.Attached?hand.Anchor:hand.DestinationAnchor;
@@ -118,13 +126,28 @@ namespace TerraDrive.VR
                 Vector3 start=body.TransformPoint(grip.departure);
                 float clearance=Mathf.Clamp(Safe(transferClearance,.08f),.06f,.16f);
                 float outFromRim=clearance+ForearmCrossingBlend*.04f;
-                Vector3 c1=start-axis*outFromRim+up*.16f,c2=target-axis*outFromRim+up*.08f;
+                Vector3 c1=start-axis*outFromRim+up*.07f,c2=target-axis*outFromRim+up*.035f;
                 float t=DriverRegripPlanner.Smooth(hand.Progress),u=1-t;
-                contact=u*u*u*start+3*u*u*t*c1+3*u*t*t*c2+t*t*t*target;
-                rotation=Quaternion.Slerp(body.rotation*grip.departureRotation,approach,t);
+                Vector3 desired=u*u*u*start+3*u*u*t*c1+3*u*t*t*c2+t*t*t*target;
+                Quaternion desiredRotation=Quaternion.Slerp(body.rotation*grip.departureRotation,approach,t);
+                float dt=Application.isPlaying?Mathf.Min(Time.deltaTime,.05f):1f/60;
+                float speed=Mathf.Clamp(4+Planner.PlanningSpeed*Mathf.Deg2Rad*.19f,4,10);
+                contact=Vector3.MoveTowards(body.TransformPoint(grip.freePosition),desired,Mathf.Min(.06f,speed*dt));
+                rotation=Quaternion.RotateTowards(body.rotation*grip.freeRotation,desiredRotation,Mathf.Min(30,900*dt+LastWheelStep));
+                grip.freePosition=body.InverseTransformPoint(contact);
+                grip.freeRotation=Quaternion.Inverse(body.rotation)*rotation;
+                grip.AirborneTargetError=Vector3.Distance(contact,target);
+                // A timer alone cannot close fingers on a missed moving target. Complete only
+                // on actual arrival, then capture THIS material pose for the following frames.
+                if(hand.Progress>=1&&grip.AirborneTargetError<.001f&&Quaternion.Angle(rotation,approach)<.75f)
+                {
+                    contact=target;rotation=approach;Planner.ConfirmArrival(hand);
+                    grip.WheelLocalPoint=local;grip.WheelLocalRotation=Quaternion.Inverse(wheel.rotation)*rotation;
+                    grip.anchorVersion=hand.AnchorVersion;
+                }
             }
             var receiving=Planner.Receiver??(Planner.CycleDirection>0?Planner.Left:Planner.Right);
-            arm.SolveExact(contact,rotation,driver,elbowHint,hand.Grip,hand==receiving?ForearmCrossingBlend:-ForearmCrossingBlend);
+            arm.SolveExact(contact,rotation,driver,elbowHint,hand.Grip,hand==receiving?ForearmCrossingBlend:-ForearmCrossingBlend,LastWheelStep);
             grip.PositionError=hand.Attached?Vector3.Distance(wheel.TransformPoint(grip.WheelLocalPoint),arm.Palm):0;
             grip.RotationError=hand.Attached?Quaternion.Angle(grip.WheelLocalRotation,Quaternion.Inverse(wheel.rotation)*arm.hand.rotation):0;
             return contact;

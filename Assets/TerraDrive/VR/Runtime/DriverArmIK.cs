@@ -61,7 +61,7 @@ namespace TerraDrive.VR
             hand.rotation=before;return targetRotation;
         }
         /// <summary>IK moves the elbow, never a closed palm away from its wheel-local rotation.</summary>
-        public void SolveExact(Vector3 contact,Quaternion targetRotation,Transform driver,Vector3 hint,float grip,float handoverLayer=0)
+        public void SolveExact(Vector3 contact,Quaternion targetRotation,Transform driver,Vector3 hint,float grip,float handoverLayer=0,float observedWheelStep=0)
         {
             if(!Ready||!driver)return;if(ForearmLength<=0)Initialize();
             // Transport the previous forearm frame. Rebuilding a 180-degree swing from the bind
@@ -75,7 +75,7 @@ namespace TerraDrive.VR
                     :wrist+driver.right*(side*.1f)-driver.forward*.3f-driver.up*.3f;
                 hint=Vector3.Lerp(hint,separated,Mathf.Clamp01(Mathf.Abs(handoverLayer)));
             }
-            Elbow=SolveElbow(wrist,driver,hint,hand.TransformVector(fingerAxisLocal).normalized,true);
+            Elbow=SolveElbow(wrist,driver,hint,hand.TransformVector(fingerAxisLocal).normalized,true,observedWheelStep);
             forearm.position = Elbow;
             forearm.rotation = Quaternion.FromToRotation(hand.position - forearm.position, wrist - forearm.position) * forearm.rotation;
             Vector3 axis = (wrist - Elbow).normalized;
@@ -84,7 +84,8 @@ namespace TerraDrive.VR
             Vector3 desiredThumb=Vector3.ProjectOnPlane(hand.TransformVector(thumbAxisLocal),axis);
             float twist=Vector3.SignedAngle(currentPole,desiredThumb,axis);
             float dt=Application.isPlaying?Time.deltaTime:1f/60;
-            forearm.rotation=Quaternion.AngleAxis(Mathf.Clamp(twist,-300*Mathf.Clamp(dt,0,.05f),300*Mathf.Clamp(dt,0,.05f)),axis)*forearm.rotation;
+            float rollBudget=300*Mathf.Clamp(dt,0,.05f)+Mathf.Clamp(observedWheelStep,0,90);
+            forearm.rotation=Quaternion.AngleAxis(Mathf.Clamp(twist,-rollBudget,rollBudget),axis)*forearm.rotation;
             hand.rotation = targetRotation;
             // Exact IK tip constraint removes sub-millimetre numerical residual from the mirrored
             // hierarchy. Larger errors remain visible to diagnostics instead of stretching the arm.
@@ -93,7 +94,7 @@ namespace TerraDrive.VR
                 if (joint.bone) joint.bone.localRotation = Quaternion.Slerp(joint.open, joint.closed, Mathf.Clamp01(grip));
             ContactError = Vector3.Distance(Palm, contact);
         }
-        private Vector3 SolveElbow(Vector3 wrist,Transform driver,Vector3 hint,Vector3 fingerDirection=default,bool continuous=false)
+        private Vector3 SolveElbow(Vector3 wrist,Transform driver,Vector3 hint,Vector3 fingerDirection=default,bool continuous=false,float observedWheelStep=0)
         {
             // This asset ends at the elbow: it has no upper-arm bone or mesh. Constraining it to an
             // invented rigid upper arm can put the cut end above the wheel. Solve the real forearm
@@ -109,7 +110,8 @@ namespace TerraDrive.VR
             {
                 Vector3 old=haveForearmDirection?driver.TransformDirection(forearmDirectionLocal):direction;
                 float dt=Application.isPlaying?Time.deltaTime:1f/60;
-                direction=Vector3.RotateTowards(old,direction,720*Mathf.Deg2Rad*Mathf.Clamp(dt,0,.05f),0).normalized;
+                float budget=720*Mathf.Clamp(dt,0,.05f)+Mathf.Clamp(observedWheelStep,0,90)*.8f;
+                direction=Vector3.RotateTowards(old,direction,budget*Mathf.Deg2Rad,0).normalized;
                 forearmDirectionLocal=driver.InverseTransformDirection(direction);haveForearmDirection=true;
             }
             Vector3 elbow=wrist-direction*ForearmLength;

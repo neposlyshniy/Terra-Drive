@@ -62,6 +62,9 @@ namespace TerraDrive.VR.Editor
             EditorGUILayout.LabelField("Actual visual steering",h.WheelAngle.ToString("F1")+"°");
             if(h.steering){var visual=new SerializedObject(h.steering);visual.Update();EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualRatio"));EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualLimit"));visual.ApplyModifiedProperties();EditorGUILayout.LabelField("Wheel follows applied road steering",h.steering.VisualSteeringAngle.ToString("F1")+"° (no hand feedback)");}
             EditorGUILayout.LabelField("Two-hand coordinator",h.Planner.Stage.ToString());
+            EditorGUILayout.LabelField("Observed wheel speed",h.Planner.AngularVelocity.ToString("F0")+"°/s");
+            EditorGUILayout.LabelField("Adaptive trigger / spacing",h.Planner.EffectiveThreshold.ToString("F1")+"° / "+h.Planner.EffectiveSpacing.ToString("F1")+"°");
+            EditorGUILayout.LabelField("Reverse recovery / extreme speed",h.Planner.Recovering+" / "+h.Planner.HighSpeedFallback);
             EditorGUILayout.LabelField("Handovers completed",h.Planner.CompletedHandovers.ToString());
             DrawHand("LEFT",h.Planner.Left,h.left);DrawHand("RIGHT",h.Planner.Right,h.right);
             EditorGUILayout.LabelField("Left material anchor / error",h.Planner.Left.Anchor.ToString("F1")+"° / "+(h.LeftGrip.PositionError*1000).ToString("F2")+" mm / "+h.LeftGrip.RotationError.ToString("F2")+"°");
@@ -84,6 +87,7 @@ namespace TerraDrive.VR.Editor
         {
             EditorGUILayout.LabelField(name,hand.Phase+(hand.Sliding?" · supporting grip sliding":""));
             EditorGUILayout.LabelField("Rim angle / finger grip",hand.Angle.ToString("F1")+"° / "+hand.Grip.ToString("F2"));
+            EditorGUILayout.LabelField("Current phase duration",(hand.PhaseDuration*1000).ToString("F0")+" ms");
             EditorGUILayout.LabelField("Contact error / torso reach",(arm.ContactError*1000).ToString("F1")+" mm / "+(arm.ReachAssist*100).ToString("F1")+" cm");
         }
     }
