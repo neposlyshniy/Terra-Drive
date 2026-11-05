@@ -1,3 +1,5 @@
+Актуализация: импортированные руки и перехваты теперь подключены; подробности в [DriverHands/README.md](DriverHands/README.md). Ниже сохранён отчёт предыдущего этапа посадки.
+
 # Кабина, регулируемая посадка и подготовка рук
 
 Unity 6000.3.17f1, URP; сцена `Assets/Scenes/Level01_ForestValley.unity`, ветка `vr-development`.

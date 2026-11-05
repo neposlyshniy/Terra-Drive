@@ -11,15 +11,15 @@ namespace TerraDrive.VR
     }
     public interface IDriverHandsPoseReceiver { void ApplyGripPose(DriverGripPose pose); }
 
-    /// <summary>Future hand-rig contract. Targets inherit the EXISTING steering bone; no mesh/animation/controller substitute.</summary>
+    /// <summary>Hand-rig contract. Rest grip targets inherit the existing steering bone; the receiver handles regrips.</summary>
     [DefaultExecutionOrder(400)]
     public sealed class DriverSteeringGripTargets : MonoBehaviour
     {
         public Transform steeringBone, leftGrip, rightGrip, driverSpace, leftElbowHint, rightElbowHint;
-        [Tooltip("Optional future rig implementing IDriverHandsPoseReceiver. No fake hands are rendered when empty.")]
+        [Tooltip("Optional driver rig implementing IDriverHandsPoseReceiver. No substitute geometry is rendered when empty.")]
         public MonoBehaviour handsRig;
         public bool HasHandsRig => handsRig != null && handsRig.isActiveAndEnabled && handsRig is IDriverHandsPoseReceiver;
-        public string Status => HasHandsRig ? "Hand pose receiver connected; actual mesh/IK requires validation" : "Prepared grip targets — driver hand model not installed";
+        public string Status => HasHandsRig ? "Driver hand pose receiver connected" : "Prepared grip targets — driver hand model not installed";
         private void LateUpdate()
         {
             if (HasHandsRig && leftGrip != null && rightGrip != null)

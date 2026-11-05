@@ -44,6 +44,21 @@ namespace MotionCore.Vehicle.Controllers
         public WheelBinding[] wheels = new WheelBinding[0];
         public Transform steeringWheel;
         public Quaternion steeringRestRotation = Quaternion.identity;
+        [Header("Steering wheel appearance only (never changes WheelCollider steering)")]
+        [Min(0.1f)] public float steeringVisualRatio = 5f;
+        [Range(90f, 2160f)] public float steeringVisualLimit = 1080f;
+        public float VisualSteeringAngle { get; private set; }
+#if UNITY_EDITOR
+        private object previewOwner;
+        private float previewAngle;
+        public bool SteeringPreviewActive => previewOwner != null;
+        public bool TrySteeringPreview(object owner, float angle)
+        {
+            if (owner == null || float.IsNaN(angle) || float.IsInfinity(angle) || (previewOwner != null && !ReferenceEquals(previewOwner, owner))) return false;
+            previewOwner = owner; previewAngle = Mathf.Clamp(angle, -2160f, 2160f); return true;
+        }
+        public void EndSteeringPreview(object owner) { if (ReferenceEquals(previewOwner, owner)) previewOwner = null; }
+#endif
         private BasicCarController controller;
 
         private void Awake() => controller = GetComponent<BasicCarController>();
@@ -88,8 +103,13 @@ namespace MotionCore.Vehicle.Controllers
             // Buggy.fbx's steering shaft runs along the bone's local X. Local Z
             // swings the whole steering_wheel_b mesh (including its long column)
             // out of the cockpit instead of spinning it around the shaft.
-            steeringWheel.localRotation = steeringRestRotation
-                * Quaternion.AngleAxis(-roadWheelAngle * 5f, Vector3.right);
+            float ratio = float.IsNaN(steeringVisualRatio) || float.IsInfinity(steeringVisualRatio) ? 5f : Mathf.Clamp(steeringVisualRatio, 0.1f, 100f);
+            float limit = float.IsNaN(steeringVisualLimit) || float.IsInfinity(steeringVisualLimit) ? 1080f : Mathf.Clamp(steeringVisualLimit, 90f, 2160f);
+            VisualSteeringAngle = Mathf.Clamp(-roadWheelAngle * ratio, -limit, limit);
+#if UNITY_EDITOR
+            if (previewOwner != null) VisualSteeringAngle = previewAngle;
+#endif
+            steeringWheel.localRotation = steeringRestRotation * Quaternion.AngleAxis(VisualSteeringAngle, Vector3.right);
         }
     }
 }
