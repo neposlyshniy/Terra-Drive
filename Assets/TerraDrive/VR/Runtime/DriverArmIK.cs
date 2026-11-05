@@ -27,13 +27,25 @@ namespace TerraDrive.VR
         public Vector3 Elbow { get; private set; }
         public Vector3 Palm => hand.TransformPoint(palmLocal);
         public bool Ready => forearm && wristRoll && hand && renderer;
-        private float forearmTwist;
-        public void Initialize() { if (Ready) ForearmLength = Vector3.Distance(forearm.position, hand.position); }
+        private bool haveForearmDirection;
+        private Vector3 forearmDirectionLocal;
+        private bool haveWristRest;
+        private Vector3 wristRestPosition;
+        public void Initialize()
+        {
+            if(!Ready)return;
+            ForearmLength=Vector3.Distance(forearm.position,hand.position);
+            if(!haveWristRest){wristRestPosition=hand.localPosition;haveWristRest=true;}
+        }
         public void Solve(Vector3 contact, Vector3 forward, Vector3 thumb, Transform driver, Vector3 hint, float grip)
         {
-            if (!Ready || driver == null) return;
+            SolveExact(contact,ContactRotation(contact,forward,thumb,driver,hint),driver,hint,grip);
+        }
+        public Quaternion ContactRotation(Vector3 contact,Vector3 forward,Vector3 thumb,Transform driver,Vector3 hint)
+        {
+            if (!Ready || driver == null) return Quaternion.identity;
             if (ForearmLength <= 0) Initialize();
-            forearm.localRotation = forearmRest; wristRoll.localRotation = rollRest;
+            Quaternion before=hand.rotation;
             Vector3 wrist=contact, desiredForward=forward;
             Quaternion targetRotation=hand.rotation;
             // The palm offset affects wrist reach. Iterate the small closed-form chain to keep both
@@ -46,34 +58,63 @@ namespace TerraDrive.VR
                 Vector3 armDirection=(wrist-Elbow).normalized;
                 desiredForward=Vector3.RotateTowards(armDirection,forward,Mathf.Clamp(maximumWristBend,35,65)*Mathf.Deg2Rad,0).normalized;
             }
+            hand.rotation=before;return targetRotation;
+        }
+        /// <summary>IK moves the elbow, never a closed palm away from its wheel-local rotation.</summary>
+        public void SolveExact(Vector3 contact,Quaternion targetRotation,Transform driver,Vector3 hint,float grip,float handoverLayer=0)
+        {
+            if(!Ready||!driver)return;if(ForearmLength<=0)Initialize();
+            // Transport the previous forearm frame. Rebuilding a 180-degree swing from the bind
+            // pose every frame leaves its roll undefined and can flip an otherwise stationary limb.
+            hand.localPosition=wristRestPosition;wristRoll.localRotation=rollRest;hand.rotation=targetRotation;
+            Vector3 wrist=contact-hand.TransformVector(palmLocal);
+            if(Mathf.Abs(handoverLayer)>.001f)
+            {
+                float side=shoulderOffset.x<0?-1:1;
+                Vector3 separated=handoverLayer>0?wrist+driver.right*(side*.1f)-driver.forward*.7f
+                    :wrist+driver.right*(side*.1f)-driver.forward*.3f-driver.up*.3f;
+                hint=Vector3.Lerp(hint,separated,Mathf.Clamp01(Mathf.Abs(handoverLayer)));
+            }
+            Elbow=SolveElbow(wrist,driver,hint,hand.TransformVector(fingerAxisLocal).normalized,true);
             forearm.position = Elbow;
             forearm.rotation = Quaternion.FromToRotation(hand.position - forearm.position, wrist - forearm.position) * forearm.rotation;
-            // Distribute roll into the forearm, leaving the wrist to orient the palm, not the whole arm mesh.
             Vector3 axis = (wrist - Elbow).normalized;
-            Vector3 currentThumb = Vector3.ProjectOnPlane(hand.TransformVector(thumbAxisLocal), axis);
-            Vector3 desiredThumb = Vector3.ProjectOnPlane(thumb, axis);
-            float twist = Vector3.SignedAngle(currentThumb, desiredThumb, axis);
-            float wantedTwist=Mathf.Clamp(twist*.65f,-85,85);
+            hand.rotation=targetRotation;
+            Vector3 currentPole=Vector3.ProjectOnPlane(forearm.TransformVector(Vector3.up),axis);
+            Vector3 desiredThumb=Vector3.ProjectOnPlane(hand.TransformVector(thumbAxisLocal),axis);
+            float twist=Vector3.SignedAngle(currentPole,desiredThumb,axis);
             float dt=Application.isPlaying?Time.deltaTime:1f/60;
-            forearmTwist=Mathf.MoveTowards(forearmTwist,wantedTwist,180*Mathf.Clamp(dt,0,.05f));
-            forearm.rotation = Quaternion.AngleAxis(forearmTwist, axis) * forearm.rotation;
+            forearm.rotation=Quaternion.AngleAxis(Mathf.Clamp(twist,-300*Mathf.Clamp(dt,0,.05f),300*Mathf.Clamp(dt,0,.05f)),axis)*forearm.rotation;
             hand.rotation = targetRotation;
+            // Exact IK tip constraint removes sub-millimetre numerical residual from the mirrored
+            // hierarchy. Larger errors remain visible to diagnostics instead of stretching the arm.
+            if(Vector3.Distance(hand.position,wrist)<.002f)hand.position=wrist;
             foreach (var joint in fingers)
                 if (joint.bone) joint.bone.localRotation = Quaternion.Slerp(joint.open, joint.closed, Mathf.Clamp01(grip));
             ContactError = Vector3.Distance(Palm, contact);
         }
-        private Vector3 SolveElbow(Vector3 wrist,Transform driver,Vector3 hint)
+        private Vector3 SolveElbow(Vector3 wrist,Transform driver,Vector3 hint,Vector3 fingerDirection=default,bool continuous=false)
         {
-            Vector3 shoulder=driver.TransformPoint(shoulderOffset);
-            Vector3 d=wrist-shoulder;float distance=Mathf.Max(.001f,d.magnitude);
-            ReachAssist=Mathf.Max(0,distance-(upperArmLength+ForearmLength-.025f));
-            shoulder+=d.normalized*ReachAssist;d=wrist-shoulder;distance=Mathf.Max(.001f,d.magnitude);
-            Vector3 line=d/distance;
-            float a=(upperArmLength*upperArmLength-ForearmLength*ForearmLength+distance*distance)/(2*distance);
-            float height=Mathf.Sqrt(Mathf.Max(0,upperArmLength*upperArmLength-a*a));
-            Vector3 bend=Vector3.ProjectOnPlane(hint-shoulder,line);
-            if(bend.sqrMagnitude<.0001f)bend=Vector3.ProjectOnPlane(-driver.up,line);
-            return shoulder+line*a+bend.normalized*height;
+            // This asset ends at the elbow: it has no upper-arm bone or mesh. Constraining it to an
+            // invented rigid upper arm can put the cut end above the wheel. Solve the real forearm
+            // at its measured length using the seated elbow hint, then constrain wrist flexion.
+            Vector3 direction=wrist-hint;
+            if(direction.sqrMagnitude<.0001f)direction=driver.forward;
+            Vector3 seated=driver.InverseTransformDirection(direction.normalized);
+            seated.z=Mathf.Max(.45f,seated.z);seated.y=Mathf.Clamp(seated.y,-.55f,.55f);
+            direction=driver.TransformDirection(seated.normalized);
+            if(fingerDirection.sqrMagnitude>.5f)
+                direction=Vector3.RotateTowards(fingerDirection,direction,Mathf.Clamp(maximumWristBend,35,65)*Mathf.Deg2Rad,0).normalized;
+            if(continuous)
+            {
+                Vector3 old=haveForearmDirection?driver.TransformDirection(forearmDirectionLocal):direction;
+                float dt=Application.isPlaying?Time.deltaTime:1f/60;
+                direction=Vector3.RotateTowards(old,direction,720*Mathf.Deg2Rad*Mathf.Clamp(dt,0,.05f),0).normalized;
+                forearmDirectionLocal=driver.InverseTransformDirection(direction);haveForearmDirection=true;
+            }
+            Vector3 elbow=wrist-direction*ForearmLength;
+            ReachAssist=Mathf.Max(0,Vector3.Distance(driver.TransformPoint(shoulderOffset),elbow)-upperArmLength);
+            return elbow;
         }
         private void AimHand(Vector3 forward, Vector3 thumb)
         {

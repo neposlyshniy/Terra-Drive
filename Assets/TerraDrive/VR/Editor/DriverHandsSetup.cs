@@ -10,6 +10,17 @@ namespace TerraDrive.VR.Editor
 {
     public static class DriverHandsSetup
     {
+        public static void ConfigureHandover()
+        {
+            var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if(EditorApplication.isPlayingOrWillChangePlaymode||scene.isDirty||scene.path!="Assets/Scenes/Level01_ForestValley.unity")throw new InvalidOperationException("Saved Forest Valley outside Play required.");
+            var h=Object.FindFirstObjectByType<DriverSteeringHands>();
+            h.regripThreshold=55;h.regripAnticipation=45;h.animationSpeed=1;h.transferSeconds=.26f;h.transferClearance=.08f;
+            h.steering.steeringVisualRatio=450f/32f;h.steering.steeringVisualLimit=450;h.steering.steeringVisualSpeed=180;
+            EditorUtility.SetDirty(h);EditorUtility.SetDirty(h.steering);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(h);PrefabUtility.RecordPrefabInstancePropertyModifications(h.steering);
+            EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);
+        }
         public const string Root = "Assets/TerraDrive/VR/DriverHands";
         public const string PrefabPath = Root + "/DriverGlovedArms.prefab";
         public const string Source = "Assets/FirstPersonHands/FirstPersonHandsWithGloves/Models/firstPersonHandsWithGloves.FBX";

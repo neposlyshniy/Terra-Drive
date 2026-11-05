@@ -45,6 +45,7 @@ namespace TerraDrive.VR.Editor
     }
     public sealed class DriverHandsDiagnostics:EditorWindow
     {
+        private Vector2 scroll;
         [MenuItem("Tools/Terra Drive/VR/Driver hands diagnostics")]
         public static void Open()=>GetWindow<DriverHandsDiagnostics>("Driver hands");
         private void OnInspectorUpdate()=>Repaint();
@@ -53,13 +54,18 @@ namespace TerraDrive.VR.Editor
         {
             var h=Object.FindFirstObjectByType<DriverSteeringHands>();
             if(!h){EditorGUILayout.HelpBox("Driver hand rig not installed in this scene.",MessageType.Info);return;}
+            scroll=EditorGUILayout.BeginScrollView(scroll);
             EditorGUILayout.LabelField("Gloved forearms · keyboard / MOZA / Auto",EditorStyles.boldLabel);
             var serialized=new SerializedObject(h);serialized.Update();
-            foreach(var name in new[]{"showHands","regripThreshold","regripAnticipation","animationSpeed","transferSeconds","transferClearance","maximumHandDegreesPerSecond"})EditorGUILayout.PropertyField(serialized.FindProperty(name));
+            foreach(var name in new[]{"showHands","regripThreshold","regripAnticipation","animationSpeed","transferSeconds","transferClearance","forearmCrossingSeparation"})EditorGUILayout.PropertyField(serialized.FindProperty(name));
             serialized.ApplyModifiedProperties();
             EditorGUILayout.LabelField("Actual visual steering",h.WheelAngle.ToString("F1")+"°");
-            if(h.steering){var visual=new SerializedObject(h.steering);visual.Update();EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualRatio"));EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualLimit"));visual.ApplyModifiedProperties();}
+            if(h.steering){var visual=new SerializedObject(h.steering);visual.Update();EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualRatio"));EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualLimit"));EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualSpeed"));visual.ApplyModifiedProperties();EditorGUILayout.LabelField("Requested / waiting for hand",h.steering.RequestedSteeringAngle.ToString("F1")+"° / "+h.steering.WaitingForHandContact);}
+            EditorGUILayout.LabelField("Two-hand coordinator",h.Planner.Stage.ToString());
+            EditorGUILayout.LabelField("Handovers completed",h.Planner.CompletedHandovers.ToString());
             DrawHand("LEFT",h.Planner.Left,h.left);DrawHand("RIGHT",h.Planner.Right,h.right);
+            EditorGUILayout.LabelField("Left material anchor / error",h.Planner.Left.Anchor.ToString("F1")+"° / "+(h.LeftGrip.PositionError*1000).ToString("F2")+" mm / "+h.LeftGrip.RotationError.ToString("F2")+"°");
+            EditorGUILayout.LabelField("Right material anchor / error",h.Planner.Right.Anchor.ToString("F1")+"° / "+(h.RightGrip.PositionError*1000).ToString("F2")+" mm / "+h.RightGrip.RotationError.ToString("F2")+"°");
             EditorGUILayout.LabelField("Left contact (world m)",h.LeftContact.ToString("F3"));EditorGUILayout.LabelField("Right contact (world m)",h.RightContact.ToString("F3"));
             EditorGUILayout.LabelField("Completed regrips",h.Planner.CompletedRegrips.ToString());
             if(!string.IsNullOrEmpty(h.Error))EditorGUILayout.HelpBox(h.Error,MessageType.Warning);
@@ -72,6 +78,7 @@ namespace TerraDrive.VR.Editor
                 if(GUILayout.Button("Stop preview / restore driving"))DriverHandsPreview.Stop();
             }
             if(DriverHandsPreview.Error!=null)EditorGUILayout.HelpBox(DriverHandsPreview.Error,MessageType.Warning);
+            EditorGUILayout.EndScrollView();
         }
         private static void DrawHand(string name,DriverRegripPlanner.Hand hand,DriverArmIK arm)
         {

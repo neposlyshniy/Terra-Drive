@@ -28,6 +28,9 @@ namespace TerraDrive.VR.Editor
         private static string profile;
         private static Vector3 initialOffset,palmLeft,palmRight,elbow,driveAt;
         private static int stage;
+        private static bool holdMeasured;
+        private static float heldAngle;
+        private static int heldRegrips;
         private static double due,deadline;
         private static readonly List<object> checks=new();
         public static void Start()
@@ -78,11 +81,17 @@ namespace TerraDrive.VR.Editor
                         Check("seat cancel restores user's exact offset",seat.Offset==initialOffset);
                         Check("saved seat preference untouched",PlayerPrefs.HasKey(seat.profileKey)==hadProfile&&PlayerPrefs.GetString(seat.profileKey,"")==profile);
                         Keys();Delay(.25);break;
-                    case 7:Keys(Key.D);Delay(1);break;
+                    case 7:Keys(Key.D);holdMeasured=false;Delay(4);break;
                     case 8:
+                        if(!holdMeasured){if(!AtSteeringPlateau(-1))return;heldAngle=hands.WheelAngle;heldRegrips=hands.Planner.CompletedRegrips;holdMeasured=true;Delay(5);return;}
+                        checks.Add(new{hold="D",initial=heldAngle,actual=hands.WheelAngle,requested=hands.steering.RequestedSteeringAngle,road=car.SteeringAngle,before=heldRegrips,after=hands.Planner.CompletedRegrips});
+                        Check("D held beyond lock does not spin indefinitely",hands.WheelAngle<-300&&Mathf.Abs(hands.WheelAngle)<=450.1f&&Mathf.Abs(hands.WheelAngle-hands.steering.RequestedSteeringAngle)<15&&hands.Planner.CompletedRegrips==heldRegrips);
                         Check("keyboard D drives existing steering and hand rig",car.CurrentInput.Steer>.9f&&hands.WheelAngle<-100&&!hands.steering.SteeringPreviewActive);
-                        CheckContact("keyboard right turn contact");Keys(Key.A);Delay(1.2);break;
+                        CheckContact("keyboard right turn contact");Keys(Key.A);holdMeasured=false;Delay(6.5);break;
                     case 9:
+                        if(!holdMeasured){if(!AtSteeringPlateau(1))return;heldAngle=hands.WheelAngle;heldRegrips=hands.Planner.CompletedRegrips;holdMeasured=true;Delay(5);return;}
+                        checks.Add(new{hold="A",initial=heldAngle,actual=hands.WheelAngle,requested=hands.steering.RequestedSteeringAngle,road=car.SteeringAngle,before=heldRegrips,after=hands.Planner.CompletedRegrips});
+                        Check("A held beyond lock does not spin indefinitely",hands.WheelAngle>300&&Mathf.Abs(hands.WheelAngle)<=450.1f&&Mathf.Abs(hands.WheelAngle-hands.steering.RequestedSteeringAngle)<15&&hands.Planner.CompletedRegrips==heldRegrips);
                         Check("keyboard A reverses wheel and hand animation",car.CurrentInput.Steer<-.9f&&hands.WheelAngle>100);
                         Keys();Delay(.4);break;
                     case 10:driveAt=car.transform.position;Keys(Key.W);Delay(1.2);break;
@@ -95,16 +104,16 @@ namespace TerraDrive.VR.Editor
                         input.UnlockControls(hands);moza.backend=MozaBackend.SoftwareSimulator;moza.simulatedConnected=true;moza.simulatedSteering=moza.simulatedThrottle=moza.simulatedBrake=0;moza.Mode=DrivingInputMode.MOZA;Delay(.6);break;
                     case 13:
                         Check("MOZA software simulator arms without native SDK",moza.Selected==DrivingInputSource.MOZA&&!moza.WaitingForRelease&&NativeMozaSdkApi.InstallCalls==0);
-                        moza.simulatedSteering=.85f;Delay(1);break;
+                        moza.simulatedSteering=.85f;Delay(3);break;
                     case 14:
                         Check("simulated MOZA right turn reaches existing wheel",car.CurrentInput.Steer>.7f&&hands.WheelAngle<-90);
-                        CheckContact("MOZA right grip");moza.simulatedSteering=-.85f;Delay(1.2);break;
+                        CheckContact("MOZA right grip");moza.simulatedSteering=-.85f;Delay(4);break;
                     case 15:
                         Check("simulated MOZA reverse steering drives hands",car.CurrentInput.Steer<-.7f&&hands.WheelAngle>90);
                         CheckContact("MOZA left grip");moza.simulatedSteering=0;moza.Mode=DrivingInputMode.Auto;moza.simulatedConnected=false;Delay(.4);break;
                     case 16:
                         Check("Auto disconnected returns to keyboard",moza.Selected==DrivingInputSource.Keyboard);Keys();Delay(.3);break;
-                    case 17:Keys(Key.D);Delay(.6);break;
+                    case 17:Keys(Key.D);Delay(3);break;
                     case 18:
                         Check("Auto fallback keyboard animates same rig",car.CurrentInput.Steer>.9f&&hands.WheelAngle<-70);
                         Keys();moza.Mode=DrivingInputMode.Keyboard;Delay(.5);break;
@@ -118,6 +127,7 @@ namespace TerraDrive.VR.Editor
             }catch(Exception e){checks.Add(new{error=e.Message,stage});Finish("FAIL");}
         }
         private static void CheckContact(string name)=>Check(name,hands.left.ContactError<.015f&&hands.right.ContactError<.015f&&string.IsNullOrEmpty(hands.Error));
+        private static bool AtSteeringPlateau(int direction)=>direction*hands.WheelAngle>300&&Mathf.Abs(hands.WheelAngle-hands.steering.RequestedSteeringAngle)<3&&hands.Planner.Stage==DriverHandoverPhase.Turning;
         private static void Check(string name,bool passed){checks.Add(new{name,passed});if(!passed)throw new InvalidOperationException(name);}
         private static void Keys(params Key[] keys)=>InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
         private static void Delay(double seconds){due=EditorApplication.timeSinceStartup+seconds;deadline=due+12;}

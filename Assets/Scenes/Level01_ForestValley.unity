@@ -27179,6 +27179,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1367272285475875393, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: steeringVisualLimit
+      value: 450
+      objectReference: {fileID: 0}
+    - target: {fileID: 1367272285475875393, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: steeringVisualRatio
+      value: 14.0625
+      objectReference: {fileID: 0}
+    - target: {fileID: 1367272285475875393, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      propertyPath: steeringVisualSpeed
+      value: 180
+      objectReference: {fileID: 0}
     - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.5519306
@@ -288317,6 +288329,22 @@ PrefabInstance:
       propertyPath: steering
       value:
       objectReference: {fileID: 1487620422}
+    - target: {fileID: 5541673032591901275, guid: dd053275c31b4d349a305dd50c63cbd3, type: 3}
+      propertyPath: regripThreshold
+      value: 55
+      objectReference: {fileID: 0}
+    - target: {fileID: 5541673032591901275, guid: dd053275c31b4d349a305dd50c63cbd3, type: 3}
+      propertyPath: transferSeconds
+      value: 0.26
+      objectReference: {fileID: 0}
+    - target: {fileID: 5541673032591901275, guid: dd053275c31b4d349a305dd50c63cbd3, type: 3}
+      propertyPath: transferClearance
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 5541673032591901275, guid: dd053275c31b4d349a305dd50c63cbd3, type: 3}
+      propertyPath: regripAnticipation
+      value: 45
+      objectReference: {fileID: 0}
     - target: {fileID: 5604324839644382986, guid: dd053275c31b4d349a305dd50c63cbd3, type: 3}
       propertyPath: m_LocalRotation.w
       value: 0.8836645

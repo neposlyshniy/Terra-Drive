@@ -3,75 +3,139 @@ using UnityEngine;
 
 namespace TerraDrive.VR
 {
+    public sealed class DriverHandContact
+    {
+        public Vector3 WheelLocalPoint { get; internal set; }
+        public Quaternion WheelLocalRotation { get; internal set; }
+        public float PositionError { get; internal set; }
+        public float RotationError { get; internal set; }
+        internal int anchorVersion=-1,departureVersion;
+        internal Vector3 departure;
+        internal Quaternion departureRotation;
+    }
+
     [DisallowMultipleComponent]
     public sealed class DriverSteeringHands : MonoBehaviour, IDriverHandsPoseReceiver
     {
         public BuggyRigVisuals steering;
-        public DriverArmIK left = new(), right = new();
-        public bool showHands = true;
-        [Range(40, 85)] public float regripThreshold = 65;
-        [Range(15, 55)] public float regripAnticipation = 38;
-        [Range(0.25f, 3)] public float animationSpeed = 1;
-        [Range(0.22f, 0.8f)] public float transferSeconds = 0.34f;
-        [Range(0.06f, 0.16f)] public float transferClearance = 0.105f;
-        [Range(180, 900)] public float maximumHandDegreesPerSecond = 540;
-        public DriverRegripPlanner Planner { get; } = new();
-        public float WheelAngle { get; private set; }
-        public Vector3 LeftContact { get; private set; }
-        public Vector3 RightContact { get; private set; }
-        public string Error { get; private set; }
-        public bool Ready => steering && left.Ready && right.Ready;
-        public float LastPalmStep { get; private set; }
-        private bool initialized, hadPalm;
-        private Vector3 lastLeftLocal, lastRightLocal;
+        public DriverArmIK left=new(),right=new();
+        public bool showHands=true;
+        [Range(45,85)] public float regripThreshold=55;
+        [Tooltip("Angular separation between the receiving hand and the hand still driving the rim.")]
+        [Range(38,65)] public float regripAnticipation=45;
+        [Range(.25f,3)] public float animationSpeed=1;
+        [Range(.22f,.8f)] public float transferSeconds=.30f;
+        [Range(.06f,.16f)] public float transferClearance=.08f;
+        [Range(0,1)] public float forearmCrossingSeparation=.6f;
+        [HideInInspector] public float maximumHandDegreesPerSecond=540;
+        public DriverRegripPlanner Planner {get;}=new();
+        public DriverHandContact LeftGrip {get;}=new();
+        public DriverHandContact RightGrip {get;}=new();
+        public float WheelAngle {get;private set;}
+        public Vector3 LeftContact {get;private set;}
+        public Vector3 RightContact {get;private set;}
+        public string Error {get;private set;}
+        public bool Ready=>steering&&left.Ready&&right.Ready;
+        public float LastPalmStep {get;private set;}
+        public float ForearmCrossingBlend {get;private set;}
+        private bool initialized,hadPalm;
+        private Vector3 lastLeftLocal,lastRightLocal;
         private void OnValidate()
         {
-            regripThreshold=Mathf.Clamp(Safe(regripThreshold,65),40,85);
-            regripAnticipation=Mathf.Clamp(Safe(regripAnticipation,38),15,55);
+            regripThreshold=Mathf.Clamp(Safe(regripThreshold,65),45,85);
+            regripAnticipation=Mathf.Clamp(Safe(regripAnticipation,45),38,65);
             animationSpeed=Mathf.Clamp(Safe(animationSpeed,1),.25f,3);
-            transferSeconds=Mathf.Clamp(Safe(transferSeconds,.34f),.22f,.8f);
-            transferClearance=Mathf.Clamp(Safe(transferClearance,.105f),.06f,.16f);
-            maximumHandDegreesPerSecond=Mathf.Clamp(Safe(maximumHandDegreesPerSecond,540),180,900);
+            transferSeconds=Mathf.Clamp(Safe(transferSeconds,.30f),.22f,.8f);
+            transferClearance=Mathf.Clamp(Safe(transferClearance,.08f),.06f,.16f);
+            forearmCrossingSeparation=Mathf.Clamp01(Safe(forearmCrossingSeparation,.6f));
         }
-        private void OnEnable() { initialized = hadPalm = false; }
+        private void OnEnable(){initialized=hadPalm=false;LeftGrip.anchorVersion=RightGrip.anchorVersion=-1;}
         public void ApplyGripPose(DriverGripPose pose)
         {
-            if (!Ready || pose.DriverSpace == null) { Error = "Hand rig references missing"; return; }
-            SetVisible(showHands);
-            WheelAngle = steering.VisualSteeringAngle;
-            if (!DriverRegripPlanner.Finite(WheelAngle)) { Error = "Invalid visual steering angle"; return; }
-            if (!initialized) { left.Initialize(); right.Initialize(); Planner.Reset(WheelAngle); initialized = true; }
-            Planner.threshold = Safe(regripThreshold,65); Planner.anticipation = Safe(regripAnticipation,38);
-            Planner.animationSpeed = Safe(animationSpeed,1); Planner.transferSeconds = Safe(transferSeconds,0.34f);
-            Planner.maximumHandDegreesPerSecond = Safe(maximumHandDegreesPerSecond,540);
-            float dt = Application.isPlaying ? Time.deltaTime : 1f / 60;
-            if (dt > 0) Planner.Step(WheelAngle, dt);
-            Vector3 center = (pose.Left.position + pose.Right.position) * 0.5f;
-            Vector3 axis = steering.steeringWheel.TransformDirection(Vector3.right).normalized;
-            Quaternion undo = Quaternion.AngleAxis(-WheelAngle, axis);
-            Vector3 zeroRight = undo * (pose.Right.position - center);
-            float radius = zeroRight.magnitude; zeroRight.Normalize();
-            Vector3 zeroUp = Vector3.Cross(axis, zeroRight).normalized;
-            LeftContact = Solve(left, Planner.Left, pose.LeftElbowHint, pose.DriverSpace, center, axis, zeroRight, zeroUp, radius);
-            RightContact = Solve(right, Planner.Right, pose.RightElbowHint, pose.DriverSpace, center, axis, zeroRight, zeroUp, radius);
-            Vector3 l = steering.transform.InverseTransformPoint(left.Palm), r = steering.transform.InverseTransformPoint(right.Palm);
-            LastPalmStep = hadPalm ? Mathf.Max(Vector3.Distance(l,lastLeftLocal),Vector3.Distance(r,lastRightLocal)) : 0;
+            if(!Ready||!pose.DriverSpace){Error="Hand rig references missing";return;}
+            SetVisible(showHands);WheelAngle=steering.VisualSteeringAngle;
+            if(!DriverRegripPlanner.Finite(WheelAngle)){Error="Invalid actual wheel angle";return;}
+            if(!initialized)
+            {
+                left.Initialize();right.Initialize();Planner.Reset(WheelAngle);initialized=true;
+                LeftGrip.anchorVersion=RightGrip.anchorVersion=-1;LeftGrip.departureVersion=RightGrip.departureVersion=0;
+            }
+            Planner.threshold=Safe(regripThreshold,65);Planner.anticipation=Safe(regripAnticipation,45);
+            Planner.animationSpeed=Safe(animationSpeed,1);Planner.transferSeconds=Safe(transferSeconds,.30f);
+            // Bound only visual progress after a pause/hitch. A held grip still follows the exact
+            // wheel Transform; the vehicle's time step, suspension and tracking are untouched.
+            float dt=Application.isPlaying?Mathf.Min(Time.deltaTime,.02f):1f/60;
+            if(dt>0)Planner.Step(WheelAngle,dt,steering.RequestedSteeringAngle-WheelAngle);
+            float crossed=Vector3.Dot(left.Palm-right.Palm,pose.DriverSpace.right);
+            float separation=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.12f,.07f,crossed))*Mathf.Clamp01(Safe(forearmCrossingSeparation,.6f));
+            ForearmCrossingBlend=Mathf.MoveTowards(ForearmCrossingBlend,separation,Mathf.Clamp(dt,0,.05f)*6);
+            Transform wheel=steering.steeringWheel;
+            Vector3 center=wheel.InverseTransformPoint((pose.Left.position+pose.Right.position)*.5f);
+            Vector3 radial=wheel.InverseTransformPoint(pose.Right.position)-center;
+            Vector3 axis=wheel.TransformDirection(Vector3.right).normalized;
+            // rightGrip is a fixed material marker at zero angle; its wheel-local vector already is the rest radial.
+            Vector3 zeroRight=Quaternion.AngleAxis(-WheelAngle,axis)*wheel.TransformVector(radial).normalized;
+            Vector3 up=Vector3.Cross(axis,zeroRight).normalized;
+            LeftContact=Solve(left,Planner.Left,LeftGrip,pose.LeftElbowHint,pose.DriverSpace,center,radial,axis,up);
+            RightContact=Solve(right,Planner.Right,RightGrip,pose.RightElbowHint,pose.DriverSpace,center,radial,axis,up);
+            if(Application.isPlaying)
+            {
+                Planner.WheelWindow(out float min,out float max);
+                if(!steering.SetSteeringContactWindow(this,min,max)){Error="Another visual contact coordinator owns the wheel";return;}
+            }
+            Vector3 l=steering.transform.InverseTransformPoint(left.Palm),r=steering.transform.InverseTransformPoint(right.Palm);
+            LastPalmStep=hadPalm?Mathf.Max(Vector3.Distance(l,lastLeftLocal),Vector3.Distance(r,lastRightLocal)):0;
             lastLeftLocal=l;lastRightLocal=r;hadPalm=true;
-            Error = left.ContactError > 0.015f || right.ContactError > 0.015f ? "IK palm contact error exceeds 15 mm" : null;
+            Error=left.ContactError>.015f||right.ContactError>.015f?"Palm IK error exceeds 15 mm":null;
         }
-        private Vector3 Solve(DriverArmIK arm, DriverRegripPlanner.Hand h, Transform hint, Transform driver,
-            Vector3 center, Vector3 axis, Vector3 zeroRight, Vector3 zeroUp, float radius)
+        private Vector3 Solve(DriverArmIK arm,DriverRegripPlanner.Hand hand,DriverHandContact grip,Transform hint,Transform driver,
+            Vector3 center,Vector3 radial,Vector3 axis,Vector3 up)
         {
-            Vector3 radial = Quaternion.AngleAxis(h.Angle, axis) * zeroRight;
-            float lift = Mathf.Clamp(Safe(transferClearance,0.105f),0.06f,0.16f) * h.Lift;
-            Vector3 contact = center + radial * (radius + 0.025f*h.Lift) - axis * lift;
-            Vector3 thumb = Quaternion.AngleAxis(Mathf.Clamp(h.Strain,-75,75)*0.85f,axis)*zeroUp;
-            arm.Solve(contact, axis, thumb, driver, hint ? hint.position : driver.position-driver.up, h.Grip);
+            Transform wheel=steering.steeringWheel,body=steering.transform;
+            Vector3 elbowHint=hint?hint.position:driver.position-driver.up;
+            if(hand.DepartureVersion!=grip.departureVersion)
+            {
+                Vector3 start=wheel.TransformPoint(center+Quaternion.AngleAxis(hand.Anchor,Vector3.right)*radial);
+                grip.departure=body.InverseTransformPoint(start);
+                grip.departureRotation=Quaternion.Inverse(body.rotation)*(wheel.rotation*grip.WheelLocalRotation);
+                grip.departureVersion=hand.DepartureVersion;
+            }
+            float anchor=hand.Attached?hand.Anchor:hand.DestinationAnchor;
+            Vector3 local=center+Quaternion.AngleAxis(anchor,Vector3.right)*radial;
+            Vector3 target=wheel.TransformPoint(local);
+            float strain=Mathf.DeltaAngle(hand.Home,anchor+WheelAngle);
+            Vector3 thumb=Quaternion.AngleAxis(Mathf.Clamp(strain,-80,80)*.8f,axis)*up;
+            Quaternion approach=arm.ContactRotation(target,axis,thumb,driver,elbowHint);
+            Vector3 contact;Quaternion rotation;
+            if(hand.Attached)
+            {
+                if(grip.anchorVersion!=hand.AnchorVersion)
+                {
+                    grip.WheelLocalPoint=local;
+                    grip.WheelLocalRotation=Quaternion.Inverse(wheel.rotation)*approach;
+                    grip.anchorVersion=hand.AnchorVersion;
+                }
+                contact=wheel.TransformPoint(grip.WheelLocalPoint);rotation=wheel.rotation*grip.WheelLocalRotation;
+            }
+            else
+            {
+                Vector3 start=body.TransformPoint(grip.departure);
+                float clearance=Mathf.Clamp(Safe(transferClearance,.08f),.06f,.16f);
+                float outFromRim=clearance+ForearmCrossingBlend*.04f;
+                Vector3 c1=start-axis*outFromRim+up*.16f,c2=target-axis*outFromRim+up*.08f;
+                float t=DriverRegripPlanner.Smooth(hand.Progress),u=1-t;
+                contact=u*u*u*start+3*u*u*t*c1+3*u*t*t*c2+t*t*t*target;
+                rotation=Quaternion.Slerp(body.rotation*grip.departureRotation,approach,t);
+            }
+            var receiving=Planner.Receiver??(Planner.CycleDirection>0?Planner.Left:Planner.Right);
+            arm.SolveExact(contact,rotation,driver,elbowHint,hand.Grip,hand==receiving?ForearmCrossingBlend:-ForearmCrossingBlend);
+            grip.PositionError=hand.Attached?Vector3.Distance(wheel.TransformPoint(grip.WheelLocalPoint),arm.Palm):0;
+            grip.RotationError=hand.Attached?Quaternion.Angle(grip.WheelLocalRotation,Quaternion.Inverse(wheel.rotation)*arm.hand.rotation):0;
             return contact;
         }
-        private static float Safe(float x,float fallback) => DriverRegripPlanner.Finite(x)?x:fallback;
-        private void SetVisible(bool value) { if(left.renderer)left.renderer.enabled=value;if(right.renderer)right.renderer.enabled=value; }
-        private void OnDisable() => SetVisible(false);
-        public void ResetChoreography() { Planner.Reset(steering ? steering.VisualSteeringAngle : 0); initialized=false;hadPalm=false; }
+        private static float Safe(float x,float fallback)=>DriverRegripPlanner.Finite(x)?x:fallback;
+        private void SetVisible(bool value){if(left.renderer)left.renderer.enabled=value;if(right.renderer)right.renderer.enabled=value;}
+        private void OnDisable(){SetVisible(false);if(steering)steering.ClearSteeringContactWindow(this);}
+        public void ResetChoreography(){initialized=hadPalm=false;}
     }
 }
