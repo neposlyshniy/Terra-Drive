@@ -53,6 +53,7 @@ namespace TerraDrive.VR
         public void ApplyGripPose(DriverGripPose pose)
         {
             if(!Ready||!pose.DriverSpace){Error="Hand rig references missing";return;}
+            // Read-only downstream consumer: hand choreography never gates or writes the wheel.
             SetVisible(showHands);WheelAngle=steering.VisualSteeringAngle;
             if(!DriverRegripPlanner.Finite(WheelAngle)){Error="Invalid actual wheel angle";return;}
             if(!initialized)
@@ -78,11 +79,6 @@ namespace TerraDrive.VR
             Vector3 up=Vector3.Cross(axis,zeroRight).normalized;
             LeftContact=Solve(left,Planner.Left,LeftGrip,pose.LeftElbowHint,pose.DriverSpace,center,radial,axis,up);
             RightContact=Solve(right,Planner.Right,RightGrip,pose.RightElbowHint,pose.DriverSpace,center,radial,axis,up);
-            if(Application.isPlaying)
-            {
-                Planner.WheelWindow(out float min,out float max);
-                if(!steering.SetSteeringContactWindow(this,min,max)){Error="Another visual contact coordinator owns the wheel";return;}
-            }
             Vector3 l=steering.transform.InverseTransformPoint(left.Palm),r=steering.transform.InverseTransformPoint(right.Palm);
             LastPalmStep=hadPalm?Mathf.Max(Vector3.Distance(l,lastLeftLocal),Vector3.Distance(r,lastRightLocal)):0;
             lastLeftLocal=l;lastRightLocal=r;hadPalm=true;
@@ -135,7 +131,7 @@ namespace TerraDrive.VR
         }
         private static float Safe(float x,float fallback)=>DriverRegripPlanner.Finite(x)?x:fallback;
         private void SetVisible(bool value){if(left.renderer)left.renderer.enabled=value;if(right.renderer)right.renderer.enabled=value;}
-        private void OnDisable(){SetVisible(false);if(steering)steering.ClearSteeringContactWindow(this);}
+        private void OnDisable(){SetVisible(false);}
         public void ResetChoreography(){initialized=hadPalm=false;}
     }
 }

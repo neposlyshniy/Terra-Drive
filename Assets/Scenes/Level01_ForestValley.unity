@@ -27187,10 +27187,6 @@ PrefabInstance:
       propertyPath: steeringVisualRatio
       value: 14.0625
       objectReference: {fileID: 0}
-    - target: {fileID: 1367272285475875393, guid: 0dc1698094263e8469f527573c318863, type: 3}
-      propertyPath: steeringVisualSpeed
-      value: 180
-      objectReference: {fileID: 0}
     - target: {fileID: 2521730315850159862, guid: 0dc1698094263e8469f527573c318863, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.5519306

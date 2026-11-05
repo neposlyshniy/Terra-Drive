@@ -60,7 +60,7 @@ namespace TerraDrive.VR.Editor
             foreach(var name in new[]{"showHands","regripThreshold","regripAnticipation","animationSpeed","transferSeconds","transferClearance","forearmCrossingSeparation"})EditorGUILayout.PropertyField(serialized.FindProperty(name));
             serialized.ApplyModifiedProperties();
             EditorGUILayout.LabelField("Actual visual steering",h.WheelAngle.ToString("F1")+"°");
-            if(h.steering){var visual=new SerializedObject(h.steering);visual.Update();EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualRatio"));EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualLimit"));EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualSpeed"));visual.ApplyModifiedProperties();EditorGUILayout.LabelField("Requested / waiting for hand",h.steering.RequestedSteeringAngle.ToString("F1")+"° / "+h.steering.WaitingForHandContact);}
+            if(h.steering){var visual=new SerializedObject(h.steering);visual.Update();EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualRatio"));EditorGUILayout.PropertyField(visual.FindProperty("steeringVisualLimit"));visual.ApplyModifiedProperties();EditorGUILayout.LabelField("Wheel follows applied road steering",h.steering.VisualSteeringAngle.ToString("F1")+"° (no hand feedback)");}
             EditorGUILayout.LabelField("Two-hand coordinator",h.Planner.Stage.ToString());
             EditorGUILayout.LabelField("Handovers completed",h.Planner.CompletedHandovers.ToString());
             DrawHand("LEFT",h.Planner.Left,h.left);DrawHand("RIGHT",h.Planner.Right,h.right);

@@ -47,19 +47,8 @@ namespace MotionCore.Vehicle.Controllers
         [Header("Steering wheel appearance only (never changes WheelCollider steering)")]
         [Min(0.1f)] public float steeringVisualRatio = 5f;
         [Range(90f, 2160f)] public float steeringVisualLimit = 1080f;
-        [Tooltip("Appearance only. Zero preserves the legacy instantaneous wheel.")]
-        [Min(0)] public float steeringVisualSpeed;
         public float VisualSteeringAngle { get; private set; }
         public float RequestedSteeringAngle { get; private set; }
-        public bool WaitingForHandContact { get; private set; }
-        private object contactOwner;
-        private float contactMinimum,contactMaximum;
-        public bool SetSteeringContactWindow(object owner,float minimum,float maximum)
-        {
-            if(owner==null||float.IsNaN(minimum)||float.IsInfinity(minimum)||float.IsNaN(maximum)||float.IsInfinity(maximum)||minimum>maximum||(contactOwner!=null&&!ReferenceEquals(contactOwner,owner)))return false;
-            contactOwner=owner;contactMinimum=minimum;contactMaximum=maximum;return true;
-        }
-        public void ClearSteeringContactWindow(object owner){if(ReferenceEquals(contactOwner,owner))contactOwner=null;}
 #if UNITY_EDITOR
         private object previewOwner;
         private float previewAngle;
@@ -121,12 +110,9 @@ namespace MotionCore.Vehicle.Controllers
 #if UNITY_EDITOR
             if (previewOwner != null) RequestedSteeringAngle = previewAngle;
 #endif
-            float target=RequestedSteeringAngle;
-            if(Application.isPlaying&&contactOwner!=null)target=Mathf.Clamp(target,Mathf.Min(contactMinimum,VisualSteeringAngle),Mathf.Max(contactMaximum,VisualSteeringAngle));
-            WaitingForHandContact=Mathf.Abs(target-RequestedSteeringAngle)>.01f;
-            float speed=float.IsNaN(steeringVisualSpeed)||float.IsInfinity(steeringVisualSpeed)?0:Mathf.Clamp(steeringVisualSpeed,0,900);
-            float visualDelta=Mathf.Min(Time.deltaTime,contactOwner!=null?.02f:.05f);
-            VisualSteeringAngle=Application.isPlaying&&speed>0?Mathf.MoveTowards(VisualSteeringAngle,target,speed*visualDelta):target;
+            // Physics already rate-limits the applied road-wheel angle. Map it in the same
+            // rendered frame, without a second time integrator or feedback from hand animation.
+            VisualSteeringAngle = RequestedSteeringAngle;
             steeringWheel.localRotation = steeringRestRotation * Quaternion.AngleAxis(VisualSteeringAngle, Vector3.right);
         }
     }
