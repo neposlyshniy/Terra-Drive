@@ -107,19 +107,24 @@ namespace TerraDrive.VR
             float anchor=hand.Attached?hand.Anchor:hand.DestinationAnchor;
             Vector3 local=center+Quaternion.AngleAxis(anchor,Vector3.right)*radial;
             Vector3 target=wheel.TransformPoint(local);
-            float strain=Mathf.DeltaAngle(hand.Home,anchor+WheelAngle);
-            Vector3 thumb=Quaternion.AngleAxis(Mathf.Clamp(strain,-80,80)*.8f,axis)*up;
-            Quaternion approach=arm.ContactRotation(target,axis,thumb,driver,elbowHint);
+            Vector3 outward = Vector3.ProjectOnPlane(target - wheel.TransformPoint(center), axis).normalized;
+            Vector3 thumb = Vector3.Cross(axis, outward);
+            if (hand == Planner.Left) thumb = -thumb;
+            // Keep the thumb along the rim. Near the crown and base, let the wrist reach
+            // over the rim instead of carrying the side grip around as a rigid pose.
+            float vertical = Vector3.Dot(outward, up);
+            Vector3 fingerDirection = (axis + outward * (.55f * vertical * vertical)).normalized;
+            Quaternion approach = arm.ContactRotation(target, fingerDirection, thumb, driver, elbowHint);
             Vector3 contact;Quaternion rotation;
             if(hand.Attached)
             {
                 if(grip.anchorVersion!=hand.AnchorVersion)
                 {
                     grip.WheelLocalPoint=local;
-                    grip.WheelLocalRotation=Quaternion.Inverse(wheel.rotation)*approach;
                     grip.anchorVersion=hand.AnchorVersion;
                 }
-                contact=wheel.TransformPoint(grip.WheelLocalPoint);rotation=wheel.rotation*grip.WheelLocalRotation;
+                contact=wheel.TransformPoint(grip.WheelLocalPoint);
+                rotation=approach;
             }
             else
             {
@@ -142,12 +147,13 @@ namespace TerraDrive.VR
                 if(hand.Progress>=1&&grip.AirborneTargetError<.001f&&Quaternion.Angle(rotation,approach)<.75f)
                 {
                     contact=target;rotation=approach;Planner.ConfirmArrival(hand);
-                    grip.WheelLocalPoint=local;grip.WheelLocalRotation=Quaternion.Inverse(wheel.rotation)*rotation;
+                    grip.WheelLocalPoint=local;
                     grip.anchorVersion=hand.AnchorVersion;
                 }
             }
             var receiving=Planner.Receiver??(Planner.CycleDirection>0?Planner.Left:Planner.Right);
             arm.SolveExact(contact,rotation,driver,elbowHint,hand.Grip,hand==receiving?ForearmCrossingBlend:-ForearmCrossingBlend,LastWheelStep);
+            if(hand.Attached)grip.WheelLocalRotation=Quaternion.Inverse(wheel.rotation)*rotation;
             grip.PositionError=hand.Attached?Vector3.Distance(wheel.TransformPoint(grip.WheelLocalPoint),arm.Palm):0;
             grip.RotationError=hand.Attached?Quaternion.Angle(grip.WheelLocalRotation,Quaternion.Inverse(wheel.rotation)*arm.hand.rotation):0;
             return contact;

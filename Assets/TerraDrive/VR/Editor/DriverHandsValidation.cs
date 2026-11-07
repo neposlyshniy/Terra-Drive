@@ -13,14 +13,14 @@ namespace TerraDrive.VR.Editor
         private static int stage,frame;
         private static double due,deadline;
         private static readonly List<object> checks=new();
-        private static float maxPalmError,maxLocalDrift,maxRotationDrift,maxStep,maxWristBend,maxBoneStep,minGap,maxActualSpeed;
+        private static float maxPalmError,maxLocalDrift,maxRotationError,maxStep,maxWristBend,maxBoneStep,minGap,maxActualSpeed;
         private static int samples,transfers;
         private static Quaternion lastL,lastR;
         private static float lastAngle,lastTime;
         private static object worstStep,worstWrist,worstBone;
         private sealed class LockSample
         {
-            public bool attached;public int version;public Vector3 point;public Quaternion rotation;
+            public bool attached;public int version;public Vector3 point;
         }
         private static readonly LockSample leftSample=new(),rightSample=new();
         private static readonly float[] Targets={450,-450,1080,-1080,0,720,-720,0};
@@ -75,21 +75,22 @@ namespace TerraDrive.VR.Editor
         {
             if(!DriverHandsPreview.Start())throw new InvalidOperationException(DriverHandsPreview.Error);
             hands=Object.FindFirstObjectByType<DriverSteeringHands>();
-            stage=frame=samples=transfers=0;maxPalmError=maxLocalDrift=maxRotationDrift=maxStep=maxWristBend=maxBoneStep=maxActualSpeed=0;minGap=100;worstStep=worstWrist=worstBone=null;
+            stage=frame=samples=transfers=0;maxPalmError=maxLocalDrift=maxRotationError=maxStep=maxWristBend=maxBoneStep=maxActualSpeed=0;minGap=100;worstStep=worstWrist=worstBone=null;
             leftSample.attached=rightSample.attached=false;checks.Clear();lastAngle=hands.WheelAngle;lastTime=Time.time;
             lastL=hands.left.forearm.rotation;lastR=hands.right.forearm.rotation;
             DriverHandsPreview.Target=Targets[0];DriverHandsPreview.Speed=Speeds[0];due=EditorApplication.timeSinceStartup;deadline=due+160;
             Result="Measuring actual wheel-local palm POSITION AND ROTATION, coordinated handovers and reversals";EditorApplication.update+=Sweep;
         }
-        private static void Sample(DriverArmIK arm,DriverRegripPlanner.Hand h,LockSample old)
+        private static void Sample(DriverArmIK arm,DriverRegripPlanner.Hand h,DriverHandContact grip,LockSample old)
         {
-            var wheel=hands.steering.steeringWheel;Vector3 point=wheel.InverseTransformPoint(arm.Palm);Quaternion rotation=Quaternion.Inverse(wheel.rotation)*arm.hand.rotation;
+            var wheel=hands.steering.steeringWheel;Vector3 point=wheel.InverseTransformPoint(arm.Palm);
             if(h.Attached&&old.attached&&old.version==h.AnchorVersion)
             {
                 maxLocalDrift=Mathf.Max(maxLocalDrift,Vector3.Distance(wheel.TransformPoint(point),wheel.TransformPoint(old.point)));
-                maxRotationDrift=Mathf.Max(maxRotationDrift,Quaternion.Angle(rotation,old.rotation));
             }
-            old.attached=h.Attached;old.version=h.AnchorVersion;old.point=point;old.rotation=rotation;
+            if(h.Attached)
+                maxRotationError=Mathf.Max(maxRotationError,Quaternion.Angle(Quaternion.Inverse(wheel.rotation)*arm.hand.rotation,grip.WheelLocalRotation));
+            old.attached=h.Attached;old.version=h.AnchorVersion;old.point=point;
         }
         private static void Sweep()
         {
@@ -100,7 +101,7 @@ namespace TerraDrive.VR.Editor
                 EditorApplication.QueuePlayerLoopUpdate();
                 if(frame!=Time.frameCount)
                 {
-                    frame=Time.frameCount;samples++;Sample(hands.left,hands.Planner.Left,leftSample);Sample(hands.right,hands.Planner.Right,rightSample);
+                    frame=Time.frameCount;samples++;Sample(hands.left,hands.Planner.Left,hands.LeftGrip,leftSample);Sample(hands.right,hands.Planner.Right,hands.RightGrip,rightSample);
                     maxPalmError=Mathf.Max(maxPalmError,hands.left.ContactError,hands.right.ContactError);
                     if(samples>2){if(hands.LastPalmStep>maxStep)worstStep=new{angle=hands.WheelAngle,coordinator=hands.Planner.Stage.ToString(),left=hands.Planner.Left.Phase.ToString(),right=hands.Planner.Right.Phase.ToString(),Time.deltaTime};maxStep=Mathf.Max(maxStep,hands.LastPalmStep);float boneStep=Mathf.Max(Quaternion.Angle(lastL,hands.left.forearm.rotation),Quaternion.Angle(lastR,hands.right.forearm.rotation));if(boneStep>maxBoneStep)worstBone=new{angle=hands.WheelAngle,coordinator=hands.Planner.Stage.ToString(),left=hands.Planner.Left.Phase.ToString(),right=hands.Planner.Right.Phase.ToString(),ldir=(hands.left.hand.position-hands.left.Elbow).normalized.ToString("F3"),rdir=(hands.right.hand.position-hands.right.Elbow).normalized.ToString("F3"),Time.deltaTime};maxBoneStep=Mathf.Max(maxBoneStep,boneStep);}
                     lastL=hands.left.forearm.rotation;lastR=hands.right.forearm.rotation;
@@ -117,13 +118,13 @@ namespace TerraDrive.VR.Editor
                 if(EditorApplication.timeSinceStartup-due<1.7)return;
                 checks.Add(new{angle=Targets[stage],requestedSpeed=Speeds[stage],handovers=hands.Planner.CompletedHandovers});
                 if(++stage<Targets.Length){DriverHandsPreview.Target=Targets[stage];DriverHandsPreview.Speed=Speeds[stage];due=EditorApplication.timeSinceStartup;return;}
-                if(maxPalmError>.01||maxLocalDrift>.002||maxRotationDrift>.15||maxStep>.15||maxBoneStep>90||maxWristBend>100||minGap<.09||hands.Planner.CompletedHandovers<8)throw new InvalidOperationException("Contact, continuity, anatomy or handover metric exceeded");
+                if(maxPalmError>.01||maxLocalDrift>.002||maxRotationError>.15||maxStep>.15||maxBoneStep>90||maxWristBend>100||minGap<.09||hands.Planner.CompletedHandovers<8)throw new InvalidOperationException("Contact, continuity, anatomy or handover metric exceeded");
                 FinishSweep("PASS",null);
             }catch(Exception e){FinishSweep("FAIL",e.Message);}
         }
         private static void FinishSweep(string status,string error)
         {
-            Result=Newtonsoft.Json.JsonConvert.SerializeObject(new{status,error,stage,checks,samples,maxPalmError,maxWheelLocalPositionDriftMetres=maxLocalDrift,maxWheelLocalRotationDriftDegrees=maxRotationDrift,maxPalmStepMetres=maxStep,maxForearmStepDegrees=maxBoneStep,maxWristBendDegrees=maxWristBend,minClosedPalmGapMetres=minGap,maxAppliedWheelSpeed=maxActualSpeed,transferFrames=transfers,handovers=hands?hands.Planner.CompletedHandovers:0,worstStep,worstWrist,worstBone,hardware=TerraDrive.Motion.Editor.MotionTelemetryValidation.HardwareAudit()});
+            Result=Newtonsoft.Json.JsonConvert.SerializeObject(new{status,error,stage,checks,samples,maxPalmError,maxWheelLocalPositionDriftMetres=maxLocalDrift,maxWheelLocalRotationErrorDegrees=maxRotationError,maxPalmStepMetres=maxStep,maxForearmStepDegrees=maxBoneStep,maxWristBendDegrees=maxWristBend,minClosedPalmGapMetres=minGap,maxAppliedWheelSpeed=maxActualSpeed,transferFrames=transfers,handovers=hands?hands.Planner.CompletedHandovers:0,worstStep,worstWrist,worstBone,hardware=TerraDrive.Motion.Editor.MotionTelemetryValidation.HardwareAudit()});
             EditorApplication.update-=Sweep;DriverHandsPreview.Stop();
         }
 
