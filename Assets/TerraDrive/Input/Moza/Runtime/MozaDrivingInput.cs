@@ -98,7 +98,9 @@ namespace TerraDrive.Input.Moza
         {
             if (!OwnsInput || !isActiveAndEnabled || paused || editorPaused || Time.timeScale <= 0 || !configured || mode != appliedMode || backend != appliedBackend)
             { Command = default; return Command; }
-            Command = selector.Select(mode, keyboard, latest, MotionClock.Now, calibration);
+            var command = selector.Select(mode, keyboard, latest, MotionClock.Now, calibration);
+            command.Handbrake = keyboard.Handbrake;
+            Command = command;
             return Command;
         }
         public void RetryDevice() { StopDevice(); startFault = false; lastDeviceError = null; selector.Reset(); }

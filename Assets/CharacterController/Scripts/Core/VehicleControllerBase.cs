@@ -54,7 +54,7 @@ namespace MotionCore.Vehicle.Core
         [Header("Drivetrain")]
         [Tooltip("Which axle(s) receive motor torque. RWD drives the rear axle, FWD the front, AWD all.")]
         [SerializeField] private DrivetrainLayout drivetrain = DrivetrainLayout.RearWheelDrive;
-        [Tooltip("Total drive torque (Nm) split across the driven wheels. Higher = quicker acceleration.")]
+        [Tooltip("Total torque limit (Nm) across the driven wheels.")]
         [SerializeField] private float maxMotorTorque = 2000f;
         [Tooltip("Braking torque (Nm) applied to all wheels.")]
         [SerializeField] private float maxBrakeTorque = 3200f;
@@ -62,7 +62,7 @@ namespace MotionCore.Vehicle.Core
         [SerializeField, Range(0f, 1f)] private float reverseTorqueScale = 0.45f;
         [Tooltip("Brake torque on the handbrake axle while the handbrake is held.")]
         [SerializeField] private float handbrakeTorque = 4500f;
-        [Tooltip("Light drag applied when there is no throttle or brake input.")]
+        [Tooltip("Light brake drag for controllers using the legacy drive model.")]
         [SerializeField] private float idleBrakeTorque = 150f;
         [Tooltip("Soft forward speed cap (km/h). Motor torque cuts out above it.")]
         [SerializeField] private float maxSpeedKph = 160f;
@@ -111,6 +111,8 @@ namespace MotionCore.Vehicle.Core
         protected DrivetrainLayout Drivetrain => drivetrain;
         protected float CurrentSteerAngle => currentSteerAngle;
         protected float MaxMotorTorque => maxMotorTorque;
+        protected float MaxBrakeTorque => maxBrakeTorque;
+        protected float ReverseTorqueScale => reverseTorqueScale;
 
         /// <summary>Signed speed along the car's forward axis, in m/s.</summary>
         public float ForwardSpeed { get; private set; }
@@ -273,13 +275,65 @@ namespace MotionCore.Vehicle.Core
 
         private void ApplyDrive()
         {
+            int drivenWheels = CountDrivenWheels();
+            float drivePerWheel = CalculateDriveTorque(drivenWheels, out float serviceBrake);
+            bool handbrake = InputState.Handbrake;
+            Vector3 velocity = body.linearVelocity;
+            body.AddForce(-velocity * (velocity.magnitude * aerodynamicDrag), ForceMode.Force);
+
+            for (int i = 0; i < axles.Length; i++)
+            {
+                VehicleAxle axle = axles[i];
+                float axleDrive = IsAxleDriven(i) ? drivePerWheel : 0f;
+                float axleBrake = serviceBrake;
+
+                if (handbrake && axle.handbrake)
+                {
+                    axleBrake = Mathf.Max(axleBrake, handbrakeTorque);
+                    axleDrive = 0f;
+                }
+
+                ApplyWheelTorque(axle.leftWheel, axleDrive, axleBrake);
+                ApplyWheelTorque(axle.rightWheel, axleDrive, axleBrake);
+            }
+        }
+
+        protected float UpdateAppliedThrottle(float demand)
+        {
+            appliedThrottle = Mathf.MoveTowards(appliedThrottle, demand,
+                (demand > appliedThrottle ? throttleRiseRate : throttleReleaseRate) * Time.fixedDeltaTime);
+            return appliedThrottle;
+        }
+
+        protected void ResetAppliedThrottle() => appliedThrottle = 0f;
+
+        protected float DriveSpeedLimiter(int direction)
+        {
+            float limit = Mathf.Max(1f, direction < 0 ? maxReverseSpeedKph : maxSpeedKph);
+            float speed = Mathf.Max(0f, ForwardSpeed * direction * 3.6f);
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(limit * 0.85f, limit, speed));
+        }
+
+        protected float AverageDrivenWheelRpm(int drivenWheels)
+        {
+            if (drivenWheels == 0) return 0f;
+            float rpm = 0f;
+            for (int i = 0; i < axles.Length; i++)
+            {
+                if (!IsAxleDriven(i)) continue;
+                if (axles[i].leftWheel) rpm += axles[i].leftWheel.rpm;
+                if (axles[i].rightWheel) rpm += axles[i].rightWheel.rpm;
+            }
+            return rpm / drivenWheels;
+        }
+
+        protected virtual float CalculateDriveTorque(int drivenWheels, out float serviceBrake)
+        {
             float throttle = Mathf.Clamp01(InputState.Throttle);
             float brakeInput = Mathf.Clamp01(InputState.Brake);
-            bool handbrake = InputState.Handbrake;
 
-            int drivenWheels = CountDrivenWheels();
             float drivePerWheel = 0f;
-            float serviceBrake = 0f;
+            serviceBrake = 0f;
 
             bool hasPedal = Mathf.Max(throttle, brakeInput) > 0.05f;
             int requestedDirection = brakeInput > throttle ? -1 : 1;
@@ -311,12 +365,10 @@ namespace MotionCore.Vehicle.Core
                 demand = 0f;
                 serviceBrake = brakeInput * maxBrakeTorque;
             }
-            appliedThrottle = Mathf.MoveTowards(appliedThrottle, demand,
-                (demand > appliedThrottle ? throttleRiseRate : throttleReleaseRate) * Time.fixedDeltaTime);
+            UpdateAppliedThrottle(demand);
             float speedLimit = Mathf.Max(1f, driveDirection > 0 ? maxSpeedKph : maxReverseSpeedKph);
             float directionalSpeed = Mathf.Max(0f, ForwardSpeed * driveDirection * 3.6f);
-            float limiter = 1f - Mathf.SmoothStep(0f, 1f,
-                Mathf.InverseLerp(speedLimit * 0.85f, speedLimit, directionalSpeed));
+            float limiter = DriveSpeedLimiter(driveDirection);
             if (serviceBrake == 0f && drivenWheels > 0)
             {
                 drivePerWheel = EvaluateMotorTorque(appliedThrottle, NormalizedSpeed) * limiter
@@ -328,24 +380,7 @@ namespace MotionCore.Vehicle.Core
             serviceBrake = Mathf.Max(serviceBrake,
                 Mathf.Clamp01((directionalSpeed - speedLimit) / 10f) * maxBrakeTorque * 0.3f);
 
-            Vector3 velocity = body.linearVelocity;
-            body.AddForce(-velocity * (velocity.magnitude * aerodynamicDrag), ForceMode.Force);
-
-            for (int i = 0; i < axles.Length; i++)
-            {
-                VehicleAxle axle = axles[i];
-                float axleDrive = IsAxleDriven(i) ? drivePerWheel : 0f;
-                float axleBrake = serviceBrake;
-
-                if (handbrake && axle.handbrake)
-                {
-                    axleBrake = Mathf.Max(axleBrake, handbrakeTorque);
-                    axleDrive = 0f;
-                }
-
-                ApplyWheelTorque(axle.leftWheel, axleDrive, axleBrake);
-                ApplyWheelTorque(axle.rightWheel, axleDrive, axleBrake);
-            }
+            return drivePerWheel;
         }
 
         private static void ApplyWheelTorque(WheelCollider wheel, float motorTorque, float brakeTorque)

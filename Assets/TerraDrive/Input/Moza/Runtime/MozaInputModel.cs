@@ -107,7 +107,11 @@ namespace TerraDrive.Input.Moza
                 if (calibration == null) { Reset(); Error = "Calibration missing."; return default; }
                 if (!calibration.Validate(out var invalid)) { Reset(); Error = invalid; return default; }
                 wheelValid = sample.Fresh(now, calibration.staleAfterSeconds);
-                if (wheelValid) wheel = calibration.Map(sample);
+                if (wheelValid)
+                {
+                    wheel = calibration.Map(sample);
+                    wheel.Handbrake = false;
+                }
                 else Error = "MOZA not connected, invalid or stale.";
             }
             var target = mode == DrivingInputMode.Keyboard || (mode == DrivingInputMode.Auto && !wheelValid)

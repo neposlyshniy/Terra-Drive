@@ -149,7 +149,9 @@ namespace TerraDrive.Input.Moza.Editor
                         router.simulatedSteering = 0.4f; router.simulatedThrottle = 0.6f; router.simulatedBrake = 0.2f;
                         router.calibration.useHandbrake = true; router.simulatedHandbrake = 0.9f; Keys(Key.A, Key.W); Delay(0.3); break;
                     case 6:
-                        Check("wheel commands exclusive through production input", car.CurrentInput.Steer > 0.3f && car.CurrentInput.Throttle > 0.5f && car.CurrentInput.Throttle < 0.7f && car.CurrentInput.Brake > 0.1f && car.CurrentInput.Handbrake);
+                        Check("wheel and pedals reach production input without a physical handbrake",
+                            car.CurrentInput.Steer > 0.3f && car.CurrentInput.Throttle > 0.5f && car.CurrentInput.Throttle < 0.7f &&
+                            car.CurrentInput.Brake > 0.1f && !car.CurrentInput.Handbrake);
                         router.simulatedConnected = false; Delay(0.3); break;
                     case 7:
                         Check("disconnect clears gas and steer, held keyboard is gated", router.Selected == DrivingInputSource.Keyboard && router.WaitingForRelease && car.CurrentInput.Throttle == 0 && car.CurrentInput.Steer == 0);

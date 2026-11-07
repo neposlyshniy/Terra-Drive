@@ -1,5 +1,6 @@
 using UnityEngine;
 using MotionCore.Vehicle.Core;
+using MotionCore.Vehicle.Controllers;
 
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -12,7 +13,6 @@ namespace MotionCore.Vehicle.Input
     {
         private const string HorizontalAxis = "Horizontal";
         private const string VerticalAxis = "Vertical";
-        private const string HandbrakeButton = "Jump";
 
         [Header("Keyboard And Gamepad")]
         [SerializeField] private bool readKeyboard = true;
@@ -74,7 +74,37 @@ namespace MotionCore.Vehicle.Input
                 return;
             }
 
+            bool canOperatePowertrain = !ControlsLocked;
             vehicle.SetInput(SelectCommand());
+            if (canOperatePowertrain && readKeyboard && vehicle is BasicCarController buggy)
+                ReadPowertrainKeys(buggy);
+        }
+
+        public bool TrySelectDirection(DriveDirection direction) =>
+            isActiveAndEnabled && !ControlsLocked && Time.timeScale > 0f &&
+            vehicle is BasicCarController buggy && buggy.TrySelectDirection(direction);
+
+        private void ReadPowertrainKeys(BasicCarController buggy)
+        {
+            if (Time.timeScale <= 0f) return;
+#if ENABLE_INPUT_SYSTEM
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return;
+            bool ignition = keyboard.iKey.wasPressedThisFrame;
+            bool forward = keyboard.fKey.wasPressedThisFrame;
+            bool neutral = keyboard.nKey.wasPressedThisFrame;
+            bool reverse = keyboard.bKey.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            bool ignition = UnityEngine.Input.GetKeyDown(KeyCode.I);
+            bool forward = UnityEngine.Input.GetKeyDown(KeyCode.F);
+            bool neutral = UnityEngine.Input.GetKeyDown(KeyCode.N);
+            bool reverse = UnityEngine.Input.GetKeyDown(KeyCode.B);
+#else
+            bool ignition = false, forward = false, neutral = false, reverse = false;
+#endif
+            if (ignition) buggy.ToggleIgnition();
+            if (neutral) TrySelectDirection(DriveDirection.Neutral);
+            else if (forward != reverse) TrySelectDirection(forward ? DriveDirection.Forward : DriveDirection.Reverse);
         }
 
         // Recheck expiry before physics resumes after a long frame. No SDK call occurs here.
@@ -124,7 +154,7 @@ namespace MotionCore.Vehicle.Input
                 input.Brake = Mathf.Max(input.Brake, Mathf.Clamp01(-vertical));
 
                 input.Steer = Dominant(input.Steer, GetAxisOrDefault(HorizontalAxis));
-                input.Handbrake = input.Handbrake || GetButtonOrDefault(HandbrakeButton);
+                input.Handbrake = input.Handbrake || (readKeyboard && UnityEngine.Input.GetKey(KeyCode.Space));
                 input.Nitro = input.Nitro || UnityEngine.Input.GetKey(KeyCode.LeftShift) || UnityEngine.Input.GetKey(KeyCode.RightShift);
             }
 #endif
@@ -172,7 +202,6 @@ namespace MotionCore.Vehicle.Input
             input.Throttle = Mathf.Max(input.Throttle, gamepad.rightTrigger.ReadValue());
             input.Brake = Mathf.Max(input.Brake, gamepad.leftTrigger.ReadValue());
             input.Steer = Dominant(input.Steer, gamepad.leftStick.ReadValue().x);
-            input.Handbrake = input.Handbrake || gamepad.buttonSouth.isPressed;
             input.Nitro = input.Nitro || gamepad.rightShoulder.isPressed;
         }
 #endif
@@ -191,23 +220,6 @@ namespace MotionCore.Vehicle.Input
             catch (System.ArgumentException)
             {
                 return 0f;
-            }
-        }
-
-        private static bool GetButtonOrDefault(string buttonName)
-        {
-            if (string.IsNullOrWhiteSpace(buttonName))
-            {
-                return false;
-            }
-
-            try
-            {
-                return UnityEngine.Input.GetButton(buttonName);
-            }
-            catch (System.ArgumentException)
-            {
-                return false;
             }
         }
 
