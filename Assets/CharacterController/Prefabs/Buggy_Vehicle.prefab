@@ -307,15 +307,15 @@ MonoBehaviour:
     underThrottle: {fileID: 0}
     offThrottle: {fileID: 8300000, guid: 79a92db4ffb20fd449e669effcfbde63, type: 3}
     gain: 0.94
-  - referenceRpm: 2750
+  - referenceRpm: 2450
     underThrottle: {fileID: 8300000, guid: caf21a066ef472541b74cc6f46cb4d79, type: 3}
     offThrottle: {fileID: 8300000, guid: 3048985a7798b684d860bddb83bbc5c0, type: 3}
     gain: 0.63
-  - referenceRpm: 4400
+  - referenceRpm: 3900
     underThrottle: {fileID: 8300000, guid: 92b51350a374b0145ba411bf6037d2af, type: 3}
     offThrottle: {fileID: 8300000, guid: aab9893499f2db14d982ea3c214622ec, type: 3}
     gain: 0.62
-  - referenceRpm: 5800
+  - referenceRpm: 5350
     underThrottle: {fileID: 8300000, guid: ee68262e7a73a4c4b8e940ecd2330b7b, type: 3}
     offThrottle: {fileID: 8300000, guid: 1a28469b66ddc3f4394165b2634f368d, type: 3}
     gain: 0.66
@@ -368,7 +368,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 3400
+      time: 3200
       value: 0.84
       inSlope: 0
       outSlope: 0
@@ -377,7 +377,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 5800
+      time: 5200
       value: 0.96
       inSlope: 0
       outSlope: 0
@@ -386,7 +386,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 7800
+      time: 6000
       value: 1
       inSlope: 0
       outSlope: 0
@@ -703,9 +703,9 @@ MonoBehaviour:
     handbrake: 1
     antiRollForce: 1000
   drivetrain: 0
-  maxMotorTorque: 1600
+  maxMotorTorque: 2100
   maxBrakeTorque: 1000
-  reverseTorqueScale: 0.45
+  reverseTorqueScale: 0.343
   handbrakeTorque: 1800
   idleBrakeTorque: 10
   maxSpeedKph: 95

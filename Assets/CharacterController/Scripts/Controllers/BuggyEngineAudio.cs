@@ -32,8 +32,8 @@ namespace MotionCore.Vehicle.Controllers
         [SerializeField] private AnimationCurve pitchByRpmRatio = AnimationCurve.Linear(.72f, .72f, 1.40f, 1.40f);
         [Tooltip("X is engine RPM. Y is the overall loop gain.")]
         [SerializeField] private AnimationCurve volumeByRpm = new AnimationCurve(
-            new Keyframe(0f, .50f), new Keyframe(1450f, .72f), new Keyframe(3400f, .84f),
-            new Keyframe(5800f, .96f), new Keyframe(7800f, 1f));
+            new Keyframe(0f, .50f), new Keyframe(1450f, .72f), new Keyframe(3200f, .84f),
+            new Keyframe(5200f, .96f), new Keyframe(6000f, 1f));
         [SerializeField, Min(.01f)] private float rpmResponseSeconds = .055f;
         [SerializeField, Min(.01f)] private float crossfadeSeconds = .075f;
 
