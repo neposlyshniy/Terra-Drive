@@ -259,6 +259,7 @@ GameObject:
   - component: {fileID: 1367272285475875393}
   - component: {fileID: 6264767751929259932}
   - component: {fileID: 6377271955550528253}
+  - component: {fileID: 6555411638494142903}
   m_Layer: 0
   m_Name: Buggy_Vehicle
   m_TagString: Untagged
@@ -512,6 +513,35 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.15, y: 0.7, z: 1.55}
   m_Center: {x: 0, y: 1.08, z: -0.2}
+--- !u!114 &6555411638494142903
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7472225623122722974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 81a57c224b228354f82ee06bd8a9deae, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MotionCore.Vehicle.Core::MotionCore.Vehicle.Controllers.BuggyAnalogGauges
+  speedometer:
+    needle: {fileID: 7360345838390522944}
+    localAxis: {x: 1, y: 0, z: 0}
+    zeroAngle: -141
+    fullAngle: 125
+    fullValue: 190
+    response: 18
+  tachometer:
+    needle: {fileID: 4139782217916982343}
+    localAxis: {x: 1, y: 0, z: 0}
+    zeroAngle: -126
+    fullAngle: 126
+    fullValue: 6000
+    response: 18
+  sweepOnStartup: 1
+  sweepRiseSeconds: 0.48
+  sweepReturnSeconds: 0.6
 --- !u!1 &8033994444789961084
 GameObject:
   m_ObjectHideFlags: 0
@@ -711,6 +741,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 901062374842629213, guid: eca564673836bb34f827d35b2beb380c, type: 3}
   m_PrefabInstance: {fileID: 4252883727443724345}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &4139782217916982343 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 177385077539941502, guid: eca564673836bb34f827d35b2beb380c, type: 3}
+  m_PrefabInstance: {fileID: 4252883727443724345}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &4363986161416269778 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: eca564673836bb34f827d35b2beb380c, type: 3}
@@ -759,6 +794,11 @@ Transform:
 --- !u!4 &7133342800995625143 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6484055692633022606, guid: eca564673836bb34f827d35b2beb380c, type: 3}
+  m_PrefabInstance: {fileID: 4252883727443724345}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7360345838390522944 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6710491798606199929, guid: eca564673836bb34f827d35b2beb380c, type: 3}
   m_PrefabInstance: {fileID: 4252883727443724345}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &7552878076558786574 stripped
