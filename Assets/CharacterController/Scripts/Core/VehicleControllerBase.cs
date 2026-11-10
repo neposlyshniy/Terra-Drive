@@ -423,6 +423,14 @@ namespace MotionCore.Vehicle.Core
                 SurfaceProperties surface = surfaceProvider.GetSurface(wheel, hit);
                 surfaceForward = surface.forwardGripMultiplier;
                 surfaceSideways = surface.sidewaysGripMultiplier;
+                if (surface.rollingResistance > 0f)
+                {
+                    Vector3 forward = hit.forwardDir;
+                    float speed = Vector3.Dot(body.GetPointVelocity(hit.point), forward);
+                    float force = Mathf.Min(Mathf.Max(0f, hit.force) * surface.rollingResistance, 250f);
+                    // Fade to zero near rest so rolling drag cannot hold or reverse the vehicle.
+                    body.AddForceAtPosition(-forward * force * Mathf.Clamp(speed / 1.2f, -1f, 1f), hit.point);
+                }
             }
 
             SetStiffness(wheel, baseForward * surfaceForward, baseSideways * surfaceSideways * handbrakeFactor);

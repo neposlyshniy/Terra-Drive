@@ -10,6 +10,8 @@ namespace MotionCore.Vehicle.Core
     {
         public float forwardGripMultiplier;
         public float sidewaysGripMultiplier;
+        /// <summary>Extra longitudinal resistance as a fraction of the wheel contact load.</summary>
+        public float rollingResistance;
 
         public static SurfaceProperties Default => new SurfaceProperties
         {

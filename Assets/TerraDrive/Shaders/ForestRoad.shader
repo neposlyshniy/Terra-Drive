@@ -13,6 +13,13 @@ Shader "Terra Drive/Forest Road"
         _GrassTextureScale("Shoulder repeats per metre", Float) = 0.2
         _SurfaceMask("Earth packed AO (G), smoothness (A)", 2D) = "white" {}
         _UseSurfaceMask("Use earth mask", Float) = 0
+        [Toggle(_FOREST_SURFACES)] _UseForestSurfaces("Use road coverage", Float) = 0
+        _CoverageMap("Loose, wet, mud coverage", 2D) = "black" {}
+        _CoverageRect("Coverage origin XZ and inverse size", Vector) = (0,0,1,1)
+        _MudMap("Mud albedo", 2D) = "white" {}
+        _MudData("Mud normal XY and smoothness", 2D) = "gray" {}
+        _MudTint("Mud tint", Color) = (1,0.95,0.88,1)
+        _MudScale("Mud repeats per metre", Float) = 0.47
         _Cutoff("Cutoff", Float) = 0.5
         _Cull("Cull", Float) = 2
     }
@@ -30,6 +37,7 @@ Shader "Terra Drive/Forest Road"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma shader_feature_local_fragment _FOREST_SURFACES
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -39,6 +47,9 @@ Shader "Terra Drive/Forest Road"
             TEXTURE2D(_GravelNormal); SAMPLER(sampler_GravelNormal);
             TEXTURE2D(_GrassNormal); SAMPLER(sampler_GrassNormal);
             TEXTURE2D(_SurfaceMask); SAMPLER(sampler_SurfaceMask);
+            TEXTURE2D(_CoverageMap); SAMPLER(sampler_CoverageMap);
+            TEXTURE2D(_MudMap); SAMPLER(sampler_MudMap);
+            TEXTURE2D(_MudData); SAMPLER(sampler_MudData);
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
@@ -47,6 +58,10 @@ Shader "Terra Drive/Forest Road"
                 float _UseSurfaceMask;
                 float _Cutoff;
                 float _Cull;
+                float _UseForestSurfaces;
+                float4 _CoverageRect;
+                half4 _MudTint;
+                float _MudScale;
             CBUFFER_END
             struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; float4 shadowCoord:TEXCOORD2; half4 color:COLOR; half fog:TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
@@ -66,6 +81,11 @@ Shader "Terra Drive/Forest Road"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float2 uv=i.positionWS.xz*_TextureScale;
                 half gravel=saturate(i.color.r), grass=saturate(i.color.g);
+                #if defined(_FOREST_SURFACES)
+                    float2 coverageUV=(i.positionWS.xz-_CoverageRect.xy)*_CoverageRect.zw;
+                    half3 coverage=SAMPLE_TEXTURE2D(_CoverageMap,sampler_CoverageMap,coverageUV).rgb*(1-grass);
+                    gravel=lerp(gravel,.82,coverage.r);
+                #endif
                 half3 color=lerp(SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv).rgb,
                     SAMPLE_TEXTURE2D(_GravelMap,sampler_GravelMap,uv).rgb,gravel);
                 float2 grassUV=i.positionWS.xz*_GrassTextureScale;
@@ -75,6 +95,16 @@ Shader "Terra Drive/Forest Road"
                 half3 normalTS=normalize(lerp(UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,uv),0.55),
                     UnpackNormalScale(SAMPLE_TEXTURE2D(_GravelNormal,sampler_GravelNormal,uv),0.6),gravel));
                 normalTS=normalize(lerp(normalTS,UnpackNormalScale(SAMPLE_TEXTURE2D(_GrassNormal,sampler_GrassNormal,grassUV),0.45),grass));
+                #if defined(_FOREST_SURFACES)
+                    float2 mudUV=i.positionWS.xz*_MudScale;
+                    half3 mud=SAMPLE_TEXTURE2D(_MudMap,sampler_MudMap,mudUV).rgb*_MudTint.rgb;
+                    half3 detail=SAMPLE_TEXTURE2D(_MudData,sampler_MudData,mudUV).rgb;
+                    half2 mudXY=(detail.rg*2-1)*.72;
+                    half3 mudNormal=half3(mudXY,sqrt(saturate(1-dot(mudXY,mudXY))));
+                    half3 dampMud=lerp(color*.80,mud*weather*1.36,.57);
+                    color=lerp(color*lerp(1,.83,coverage.g),dampMud,coverage.b*.94);
+                    normalTS=normalize(lerp(normalTS,mudNormal,coverage.b*.85));
+                #endif
                 // Texture coordinates are projected in world X/Z, so build the matching
                 // tangent basis explicitly instead of using a mesh UV tangent basis.
                 half3 geometricNormal=normalize(i.normalWS);
@@ -103,6 +133,10 @@ Shader "Terra Drive/Forest Road"
                     surface.smoothness=lerp(clamp(mask.a,0.02,0.28),0.06,saturate(grass+gravel));
                     surface.occlusion=lerp(mask.g,1,saturate(grass+gravel));
                 }
+                #if defined(_FOREST_SURFACES)
+                    surface.smoothness=lerp(surface.smoothness,.30,coverage.g*.76);
+                    surface.smoothness=lerp(surface.smoothness,lerp(.20,.51,detail.b),coverage.b);
+                #endif
                 surface.normalTS=normalTS;
                 half4 lit=UniversalFragmentPBR(input,surface);
                 return half4(MixFog(lit.rgb,i.fog),1);

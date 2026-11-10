@@ -1,0 +1,67 @@
+using MotionCore.Vehicle.Core;
+using UnityEngine;
+
+namespace TerraDrive.Environment
+{
+    public sealed class RoadSurfaceSystem : MonoBehaviour
+    {
+        private RoadSurfacePatch[] patches;
+        private RoadPuddle[] puddles;
+
+        public struct Sample
+        {
+            public float loose, wet, mud, water;
+            public RoadCover Dominant => water > .15f ? RoadCover.ShallowWater : mud > .33f ? RoadCover.Mud
+                : wet > .30f ? RoadCover.WetDirt : loose > .45f ? RoadCover.LooseDirt : RoadCover.DryDirt;
+
+            public SurfaceProperties Grip
+            {
+                get
+                {
+                    float forward = Mathf.Lerp(Mathf.Lerp(1f, .88f, wet), .71f, mud);
+                    float sideways = Mathf.Lerp(Mathf.Lerp(1f, .91f, wet), .79f, mud);
+                    return new SurfaceProperties
+                    {
+                        forwardGripMultiplier = Mathf.Min(forward, Mathf.Lerp(1f, .82f, water)),
+                        sidewaysGripMultiplier = Mathf.Min(sideways, Mathf.Lerp(1f, .86f, water)),
+                        rollingResistance = Mathf.Lerp(Mathf.Lerp(0f, .006f, wet), .045f, mud) + .019f * water
+                    };
+                }
+            }
+        }
+
+        private void OnEnable() => CollectPatches();
+
+        public void CollectPatches()
+        {
+            patches = GetComponentsInChildren<RoadSurfacePatch>(true);
+            puddles = GetComponentsInChildren<RoadPuddle>(true);
+        }
+
+        public Sample At(Vector3 position, bool includeWater = true)
+        {
+            Sample sample = default;
+            foreach (RoadSurfacePatch patch in patches)
+            {
+                if (patch == null || !patch.isActiveAndEnabled) continue;
+                float weight = patch.Weight(position);
+                switch (patch.cover)
+                {
+                    case RoadCover.LooseDirt: sample.loose = Mathf.Max(sample.loose, weight); break;
+                    case RoadCover.WetDirt: sample.wet = Mathf.Max(sample.wet, weight); break;
+                    case RoadCover.Mud: sample.mud = Mathf.Max(sample.mud, weight); break;
+                }
+            }
+            if (includeWater)
+            {
+                foreach (RoadPuddle puddle in puddles)
+                {
+                    if (puddle == null || !puddle.isActiveAndEnabled) continue;
+                    float depth = puddle.DepthAt(position);
+                    sample.water = Mathf.Max(sample.water, Mathf.SmoothStep(0f, 1f, depth / .014f));
+                }
+            }
+            return sample;
+        }
+    }
+}
