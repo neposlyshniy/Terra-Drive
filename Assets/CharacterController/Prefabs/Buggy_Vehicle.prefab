@@ -257,6 +257,157 @@ WheelCollider:
   m_LayerOverridePriority: 0
   m_Enabled: 1
   m_ProvidesContacts: 0
+--- !u!1 &5040487886628627022
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 282559570900117007}
+  - component: {fileID: 2091530861181695744}
+  m_Layer: 0
+  m_Name: Engine Audio - Rear Bay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &282559570900117007
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5040487886628627022}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.98, z: -1.34}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2521730315850159862}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2091530861181695744
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5040487886628627022}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74775deddd93b4c4f8a7ebe9631b80a7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MotionCore.Vehicle.Core::MotionCore.Vehicle.Controllers.BuggyEngineAudio
+  vehicle: {fileID: 1839970645707683052}
+  bands:
+  - referenceRpm: 1450
+    underThrottle: {fileID: 0}
+    offThrottle: {fileID: 8300000, guid: 79a92db4ffb20fd449e669effcfbde63, type: 3}
+    gain: 0.94
+  - referenceRpm: 2750
+    underThrottle: {fileID: 8300000, guid: caf21a066ef472541b74cc6f46cb4d79, type: 3}
+    offThrottle: {fileID: 8300000, guid: 3048985a7798b684d860bddb83bbc5c0, type: 3}
+    gain: 0.63
+  - referenceRpm: 4400
+    underThrottle: {fileID: 8300000, guid: 92b51350a374b0145ba411bf6037d2af, type: 3}
+    offThrottle: {fileID: 8300000, guid: aab9893499f2db14d982ea3c214622ec, type: 3}
+    gain: 0.62
+  - referenceRpm: 5800
+    underThrottle: {fileID: 8300000, guid: ee68262e7a73a4c4b8e940ecd2330b7b, type: 3}
+    offThrottle: {fileID: 8300000, guid: 1a28469b66ddc3f4394165b2634f368d, type: 3}
+    gain: 0.66
+  masterGain: 0.72
+  unloadedGain: 0.72
+  clutchLoadInfluence: 0.8
+  pitchByRpmRatio:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0.72
+      value: 0.72
+      inSlope: 0
+      outSlope: 1
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.4
+      value: 1.4
+      inSlope: 1
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  volumeByRpm:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.5
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1450
+      value: 0.72
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 3400
+      value: 0.84
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 5800
+      value: 0.96
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 7800
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  rpmResponseSeconds: 0.055
+  crossfadeSeconds: 0.075
+  startupClip: {fileID: 8300000, guid: 56ad14cf6ac79e64ca4804c8c93fece0, type: 3}
+  startupGain: 0.9
+  startupBlendFrom: 0.62
+  shutdownClip: {fileID: 0}
+  shutdownGain: 0.75
+  spatialBlend: 1
+  minDistance: 1.1
+  maxDistance: 36
+  rolloff: 0
 --- !u!1 &5841231754817304007
 GameObject:
   m_ObjectHideFlags: 0
@@ -492,6 +643,7 @@ Transform:
   - {fileID: 8177880733774566879}
   - {fileID: 7876822407888398847}
   - {fileID: 4920793274700877154}
+  - {fileID: 282559570900117007}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!54 &9023415800555502165

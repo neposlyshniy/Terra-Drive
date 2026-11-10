@@ -16,6 +16,7 @@ namespace MotionCore.Vehicle.Controllers
         public EngineState IgnitionState => powertrain.State;
         public DriveDirection Direction { get; private set; }
         public float EngineRpm => powertrain.Rpm;
+        public float EngineLoad01 => powertrain.ClutchLoad01;
         public float CvtRatio => powertrain.Ratio;
         public float ThrottlePosition => Pedal(InputState.Throttle);
 

@@ -40,6 +40,7 @@ namespace MotionCore.Vehicle.Core
         public EngineState State { get; private set; }
         public float Rpm { get; private set; }
         public float Ratio { get; private set; }
+        public float ClutchLoad01 => Mathf.Clamp01(clutchLoadNm / Mathf.Max(1f, clutchCapacityNm));
         private float transitionElapsed;
         private float transitionRpm;
         private float clutchLoadNm;
