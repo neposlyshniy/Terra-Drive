@@ -243,14 +243,24 @@ namespace TerraDrive.VR
         private void ShowDesktop(string message)
         {
             if (!captured) return;
-            xrCamera.enabled = false;
+            // Scene unloading can destroy either camera before this owner is disabled.
+            if (xrCamera != null)
+            {
+                xrCamera.enabled = false;
+                xrCamera.tag = "Untagged";
+            }
             if (xrListener != null) xrListener.enabled = false;
-            xrCamera.tag = "Untagged";
-            headTracking.enabled = false;
-            origin.enabled = false;
-            origin.gameObject.SetActive(false);
-            desktopCamera.tag = originalTag;
-            desktopCamera.enabled = originalDesktopEnabled;
+            if (headTracking != null) headTracking.enabled = false;
+            if (origin != null)
+            {
+                origin.enabled = false;
+                origin.gameObject.SetActive(false);
+            }
+            if (desktopCamera != null)
+            {
+                desktopCamera.tag = originalTag;
+                desktopCamera.enabled = originalDesktopEnabled;
+            }
             if (desktopListener != null) desktopListener.enabled = originalListenerEnabled;
             if (desktopCameraFollow != null) desktopCameraFollow.enabled = originalFollowEnabled;
             ActiveMode = ViewMode.Desktop;

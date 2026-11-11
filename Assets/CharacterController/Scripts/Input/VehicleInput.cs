@@ -22,15 +22,39 @@ namespace MotionCore.Vehicle.Input
         private IVehicleInputSource source;
         private object controlLock;
         private bool waitForRelease;
+        private CarInput lockedCommand;
+        private object filterOwner;
+        private System.Func<CarInput, CarInput> commandFilter;
+        public bool TrySetCommandFilter(object owner, System.Func<CarInput, CarInput> filter)
+        {
+            if (owner == null || filter == null || filterOwner != null && !ReferenceEquals(filterOwner, owner)) return false;
+            filterOwner = owner;
+            commandFilter = filter;
+            return true;
+        }
+        public void ClearCommandFilter(object owner)
+        {
+            if (!ReferenceEquals(filterOwner, owner)) return;
+            filterOwner = null;
+            commandFilter = null;
+        }
         public bool HasSelectedSource => source != null;
         public bool ControlsLocked => controlLock != null || waitForRelease;
         public bool HasControlLock(object owner) => ReferenceEquals(controlLock, owner);
-        public bool TryLockControls(object owner)
+        public bool TryLockControls(object owner) => TryLockControls(owner, ParkedInput());
+        public bool TryLockControls(object owner, CarInput command)
         {
             if (owner == null || (controlLock != null && !ReferenceEquals(controlLock, owner))) return false;
             controlLock = owner;
-            if (vehicle != null) vehicle.SetInput(ParkedInput());
+            lockedCommand = command;
+            if (vehicle != null) vehicle.SetInput(lockedCommand);
             return true;
+        }
+        public void UpdateLockedCommand(object owner, CarInput command)
+        {
+            if (!HasControlLock(owner)) return;
+            lockedCommand = command;
+            if (vehicle != null) vehicle.SetInput(command);
         }
         public void UnlockControls(object owner)
         {
@@ -42,7 +66,8 @@ namespace MotionCore.Vehicle.Input
         private CarInput SelectCommand()
         {
             var command = source == null ? ReadInput() : source.ReadVehicleInput(ReadKeyboardOnly());
-            if (controlLock != null) return ParkedInput();
+            if (commandFilter != null) command = commandFilter(command);
+            if (controlLock != null) return lockedCommand;
             if (!waitForRelease) return command;
             if (command.Throttle <= 0.02f && command.Brake <= 0.02f && Mathf.Abs(command.Steer) <= 0.1f && !command.Handbrake)
                 waitForRelease = false;

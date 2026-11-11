@@ -1,0 +1,39 @@
+using System.Collections;
+using TerraDrive.VR;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace TerraDrive.Game
+{
+    public sealed class SceneTransfer : MonoBehaviour
+    {
+        public static VehicleXRMode.ViewMode? PreferredView { get; private set; }
+        public static bool Busy { get; private set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() { PreferredView = null; Busy = false; GameSave.ActiveProfile = "Player"; }
+        public static void SceneReady() => Busy = false;
+
+        public void Load(string scene, VehicleXRMode view, MenuPanel panel)
+        {
+            if (Busy || !Application.CanStreamedLevelBeLoaded(scene)) return;
+            Busy = true;
+            PreferredView = view.ActiveMode;
+            StartCoroutine(Transition(scene, panel));
+        }
+        private IEnumerator Transition(string scene, MenuPanel panel)
+        {
+            yield return panel.Fade(0f, .18f);
+            panel.Show("Загрузка", "TERRA DRIVE", "Подготавливаем маршрут…", System.Array.Empty<MenuOption>(), "");
+            panel.group.alpha = 0f;
+            yield return panel.Fade(1f, .15f);
+            yield return null;
+            // Single-mode activation disposes the old XR owner before the new scene starts.
+            AsyncOperation load = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
+            while (!load.isDone)
+            {
+                panel.SetHelp(Mathf.RoundToInt(Mathf.Clamp01(load.progress / .9f) * 100f) + "%");
+                yield return null;
+            }
+        }
+    }
+}

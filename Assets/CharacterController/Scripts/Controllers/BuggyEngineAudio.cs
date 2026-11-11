@@ -8,6 +8,7 @@ namespace MotionCore.Vehicle.Controllers
     [DisallowMultipleComponent]
     public sealed class BuggyEngineAudio : MonoBehaviour
     {
+        public float UserVolume { get; set; } = 1f;
         [Serializable]
         private sealed class RpmBand
         {
@@ -144,7 +145,7 @@ namespace MotionCore.Vehicle.Controllers
             if (ignition == null || clip == null) return;
             ignition.Stop();
             ignition.clip = clip;
-            ignition.volume = gain * masterGain;
+            ignition.volume = gain * masterGain * UserVolume;
             ignition.Play();
         }
 
@@ -160,9 +161,9 @@ namespace MotionCore.Vehicle.Controllers
             {
                 float clipProgress = (float)ignition.timeSamples / startupClip.samples;
                 startupProgress = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(startupBlendFrom, 1f, clipProgress));
-                ignition.volume = startupGain * masterGain * Mathf.Sqrt(1f - startupProgress);
+                ignition.volume = startupGain * masterGain * UserVolume * Mathf.Sqrt(1f - startupProgress);
             }
-            float gain = masterGain * Mathf.Clamp01(volumeByRpm.Evaluate(smoothedRpm))
+            float gain = masterGain * UserVolume * Mathf.Clamp01(volumeByRpm.Evaluate(smoothedRpm))
                 * Mathf.Lerp(unloadedGain, 1f, smoothedDemand) * Mathf.Sqrt(startupProgress);
 
             int upper = 0;
