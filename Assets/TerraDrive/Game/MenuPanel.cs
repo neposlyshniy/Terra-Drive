@@ -43,6 +43,8 @@ namespace TerraDrive.Game
         [Header("Finish screen only")]
         [Range(.75f, 1.4f)] public float finishDistance = .95f;
         [Range(.0005f, .0012f)] public float finishScale = .0008f;
+        [Header("Loading screen in cockpit")]
+        [Range(.75f, 1.4f)] public float loadingDistance = .95f;
         public bool Visible { get; private set; }
         public int Selected { get; private set; }
         public MenuLayout Layout { get; private set; }
@@ -251,6 +253,16 @@ namespace TerraDrive.Game
             // Both panel and eyes then share the existing seat anchor, without head locking.
             transform.SetPositionAndRotation(view.transform.position+view.transform.forward*finishDistance+view.transform.up*.015f,view.transform.rotation);
             transform.localScale=Vector3.one*finishScale;
+        }
+        public void PlaceLoadingAtView(Camera view)
+        {
+            if (Layout != MenuLayout.Loading || mainScene || view == null) return;
+            // Reuse the approved main-menu loading layout at the same apparent size.
+            // Only its distance/orientation changes to fit the cockpit; place once, without head locking.
+            float ratio = loadingDistance / Mathf.Max(.01f, theme.wideDistance);
+            transform.SetPositionAndRotation(view.transform.position + view.transform.forward * loadingDistance
+                + view.transform.up * (.04f * ratio), view.transform.rotation);
+            transform.localScale = Vector3.one * (theme.wideScale * ratio);
         }
         private void RestoreFinishPose()
         {

@@ -18,12 +18,13 @@ namespace TerraDrive.Game
             if (Busy || !Application.CanStreamedLevelBeLoaded(scene)) return;
             Busy = true;
             PreferredView = view.ActiveMode;
-            StartCoroutine(Transition(scene, panel));
+            StartCoroutine(Transition(scene, view, panel));
         }
-        private IEnumerator Transition(string scene, MenuPanel panel)
+        private IEnumerator Transition(string scene, VehicleXRMode view, MenuPanel panel)
         {
             yield return panel.Fade(0f, .18f);
             panel.Show("ЗАГРУЗКА", "", "Подготавливаем маршрут…", System.Array.Empty<MenuOption>(), "", layout: MenuLayout.Loading);
+            panel.PlaceLoadingAtView(view.ActiveMode == VehicleXRMode.ViewMode.Desktop ? view.desktopCamera : view.xrCamera);
             panel.group.alpha = 0f;
             yield return panel.Fade(1f, .15f);
             yield return null;
