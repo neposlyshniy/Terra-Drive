@@ -1,6 +1,7 @@
 using MotionCore.Vehicle.Controllers;
 using MotionCore.Vehicle.Core;
 using MotionCore.Vehicle.Input;
+using TerraDrive.Environment;
 using UnityEngine;
 
 namespace TerraDrive.Game
@@ -16,49 +17,19 @@ namespace TerraDrive.Game
         public bool Active { get; private set; }
         public bool Stopped { get; private set; }
         private float brake, steer, settled;
-        private float approachDistance, approachBrake;
-        private float approachTick = -1f;
-        private Vector3 approachForward;
-        private System.Func<CarInput, CarInput> approachFilter;
+        private ForestRoute runOut;
         private Rigidbody body;
         private void Awake()
         {
             if (vehicle != null) body = vehicle.GetComponent<Rigidbody>();
-            approachFilter = FilterApproach;
         }
 
-        public void PrepareApproach(float distance, Vector3 forward)
-        {
-            if (Active) return;
-            approachDistance = Mathf.Max(0f, distance);
-            approachForward = forward.normalized;
-            input.TrySetCommandFilter(this, approachFilter);
-        }
-        public void ClearApproach() { approachBrake = 0f; approachTick = -1f; input.ClearCommandFilter(this); }
-        private CarInput FilterApproach(CarInput command)
-        {
-            if (Vector3.Dot(body.linearVelocity, approachForward) <= 0f) return command;
-            // A short finish run-out cannot safely absorb full road speed. Preserve the
-            // driver's steering and progressively reduce the approach speed before the line.
-            float allowed = Mathf.Sqrt(1.4f * 1.4f + 2f * nominalDeceleration * Mathf.Max(0f, approachDistance - 2f));
-            float excess = vehicle.SpeedKph / 3.6f - allowed;
-            float target = excess > 0f ? Mathf.Clamp(stoppingBrake * (1f + excess * .3f), 0f, .45f) : 0f;
-            if (approachTick != Time.fixedTime)
-            {
-                approachTick = Time.fixedTime;
-                approachBrake = Mathf.MoveTowards(approachBrake, target, stoppingBrake * Time.fixedDeltaTime / brakeRiseSeconds);
-            }
-            if (excess > -.25f) command.Throttle = 0f;
-            command.Brake = Mathf.Max(command.Brake, approachBrake);
-            return command;
-        }
-
-        public bool Begin()
+        public bool Begin(ForestRoute finishRunOut = null)
         {
             if (Active) return true;
-            ClearApproach();
             steer = vehicle.CurrentInput.Steer;
             if (!input.TryLockControls(this, new CarInput { Steer = steer })) return false;
+            runOut = finishRunOut;
             brake = settled = 0f;
             Stopped = false;
             Active = true;
@@ -91,7 +62,17 @@ namespace TerraDrive.Game
                 Vector3 deceleration = Vector3.ClampMagnitude(-tangentVelocity / .65f - gravity, 3.5f);
                 body.AddForce(deceleration * body.mass * creepBlend, ForceMode.Force);
             }
-            if (speed < 4f) steer = Mathf.MoveTowards(steer, 0f, Time.fixedDeltaTime);
+            if (runOut != null && speed >= 4f)
+            {
+                // Only after accepted completion: follow the existing road while braking.
+                float station = runOut.distances[runOut.NearestIndex(body.position)];
+                Vector3 aim = runOut.PointAt(Mathf.Min(runOut.Length, station + 4f + speed * .13f)) - body.position;
+                Vector3 forward = Vector3.ProjectOnPlane(vehicle.transform.forward, Vector3.up);
+                aim.y = 0f;
+                float requested = Mathf.Clamp(Vector3.SignedAngle(forward, aim, Vector3.up) / 28f, -.7f, .7f);
+                steer = Mathf.MoveTowards(steer, requested, Time.fixedDeltaTime * 1.8f);
+            }
+            else if (speed < 4f) steer = Mathf.MoveTowards(steer, 0f, Time.fixedDeltaTime);
             input.UpdateLockedCommand(this, new CarInput { Brake = brake, Steer = steer, Handbrake = Stopped });
         }
         public void Resume()
@@ -103,7 +84,7 @@ namespace TerraDrive.Game
         }
         private void OnDisable()
         {
-            if (input != null) { input.UnlockControls(this); input.ClearCommandFilter(this); }
+            if (input != null) input.UnlockControls(this);
             Active = false;
         }
     }

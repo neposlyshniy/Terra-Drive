@@ -23,7 +23,7 @@ namespace TerraDrive.Game
         private IEnumerator Transition(string scene, MenuPanel panel)
         {
             yield return panel.Fade(0f, .18f);
-            panel.Show("Загрузка", "TERRA DRIVE", "Подготавливаем маршрут…", System.Array.Empty<MenuOption>(), "");
+            panel.Show("ЗАГРУЗКА", "", "Подготавливаем маршрут…", System.Array.Empty<MenuOption>(), "", layout: MenuLayout.Loading);
             panel.group.alpha = 0f;
             yield return panel.Fade(1f, .15f);
             yield return null;
@@ -31,7 +31,7 @@ namespace TerraDrive.Game
             AsyncOperation load = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
             while (!load.isDone)
             {
-                panel.SetHelp(Mathf.RoundToInt(Mathf.Clamp01(load.progress / .9f) * 100f) + "%");
+                panel.SetLoadingProgress(Mathf.Clamp01(load.progress / .9f));
                 yield return null;
             }
         }

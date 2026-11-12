@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0f5805650a055e419209b130c1cb236, type: 3}
+  m_Name: Offroad Menu Theme
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Game.MenuTheme
+  displayFont: {fileID: 12800000, guid: 0c6e1715ac875f24fab1e73516a58bad, type: 3}
+  bodyFont: {fileID: 12800000, guid: 12a9a20cc73187b40b55b2d58e8b9f77, type: 3}
+  stackedLogo: {fileID: 21300000, guid: f491e7203f75b314f98adcd6bc5fb54d, type: 3}
+  horizontalLogo: {fileID: 21300000, guid: 487f54c2c01c9934cb28279c83bb6650, type: 3}
+  sliderKnob: {fileID: -3380929573614253317, guid: c0edf9d669c631049b001b34ec3b873c, type: 2}
+  solidSprite: {fileID: 4179224607277479189, guid: 170e134a63ba2144e90aed58e156e26e, type: 2}
+  orange: {r: 1, g: 0.36, b: 0.015, a: 1}
+  orangeLight: {r: 1, g: 0.53, b: 0.035, a: 1}
+  graphite: {r: 0.095, g: 0.1, b: 0.105, a: 0.96}
+  graphiteLight: {r: 0.16, g: 0.17, b: 0.18, a: 0.96}
+  white: {r: 0.96, g: 0.96, b: 0.94, a: 1}
+  muted: {r: 0.64, g: 0.65, b: 0.66, a: 1}
+  outline: {r: 0.34, g: 0.35, b: 0.36, a: 0.8}
+  worldScale: 0.0018
+  cockpitDistance: 2.1
+  mainScale: 0.0023
+  routeScale: 0.0027
+  wideScale: 0.00255
+  mainDistance: 2.5
+  routeDistance: 2.8
+  wideDistance: 2.6
+  mainOffset: {x: -1.45, y: 0.15}
+  headingSize: 72
+  mainButtonSize: 61
+  buttonSize: 50
+  routeTitleSize: 65
+  routeDescriptionSize: 29

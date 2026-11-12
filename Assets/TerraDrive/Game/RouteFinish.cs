@@ -13,12 +13,19 @@ namespace TerraDrive.Game
         public float Coverage { get; private set; }
         public float Station { get; private set; }
         public bool Completed { get; private set; }
+        public float FinishStation { get; private set; }
         private Rigidbody body;
         private bool armed, sampled;
         private Vector3 previousPosition;
         private float previousStation;
 
-        private void Start() => body = vehicle.GetComponent<Rigidbody>();
+        private BoxCollider zone;
+        private void Start()
+        {
+            body = vehicle.GetComponent<Rigidbody>();
+            zone = GetComponent<BoxCollider>();
+            FinishStation = route.distances[route.NearestIndex(transform.position)];
+        }
         private void FixedUpdate()
         {
             Station = route.distances[route.NearestIndex(body.position)];
@@ -35,18 +42,14 @@ namespace TerraDrive.Game
             sampled = true;
             previousStation = Station;
             previousPosition = body.position;
-            if (flow.State == GameFlow.FlowState.Driving && armed && Coverage >= route.Length * .8f && Station > route.Length - 65f)
-                flow.vehicleStop.PrepareApproach(route.Length - 3f - Station,
-                    route.PointAt(route.Length) - route.PointAt(route.Length - 4f));
-            else if (!flow.vehicleStop.Active) flow.vehicleStop.ClearApproach();
         }
         public bool TryFinish(Collider other)
         {
-            if (Completed || !armed || other.attachedRigidbody != body || flow.State != GameFlow.FlowState.Driving
-                || Coverage < route.Length * requiredCoverage) return false;
-            Vector3 tangent = route.PointAt(route.Length) - route.PointAt(route.Length - 3f);
-            if (Vector3.Dot(body.linearVelocity, tangent.normalized) < .1f) return false;
-            if (!flow.CompleteLevel()) return false;
+            if (other == null || zone == null || Completed || !armed || other.attachedRigidbody != body
+                || flow.State != GameFlow.FlowState.Driving || !zone.bounds.Intersects(other.bounds)
+                || Coverage < FinishStation * requiredCoverage) return false;
+            if (Vector3.Dot(body.linearVelocity, transform.forward) < .1f) return false;
+            if (!flow.CompleteLevel(route)) return false;
             Completed = true;
             return true;
         }

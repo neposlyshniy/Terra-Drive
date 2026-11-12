@@ -23,21 +23,6 @@ namespace MotionCore.Vehicle.Input
         private object controlLock;
         private bool waitForRelease;
         private CarInput lockedCommand;
-        private object filterOwner;
-        private System.Func<CarInput, CarInput> commandFilter;
-        public bool TrySetCommandFilter(object owner, System.Func<CarInput, CarInput> filter)
-        {
-            if (owner == null || filter == null || filterOwner != null && !ReferenceEquals(filterOwner, owner)) return false;
-            filterOwner = owner;
-            commandFilter = filter;
-            return true;
-        }
-        public void ClearCommandFilter(object owner)
-        {
-            if (!ReferenceEquals(filterOwner, owner)) return;
-            filterOwner = null;
-            commandFilter = null;
-        }
         public bool HasSelectedSource => source != null;
         public bool ControlsLocked => controlLock != null || waitForRelease;
         public bool HasControlLock(object owner) => ReferenceEquals(controlLock, owner);
@@ -66,7 +51,6 @@ namespace MotionCore.Vehicle.Input
         private CarInput SelectCommand()
         {
             var command = source == null ? ReadInput() : source.ReadVehicleInput(ReadKeyboardOnly());
-            if (commandFilter != null) command = commandFilter(command);
             if (controlLock != null) return lockedCommand;
             if (!waitForRelease) return command;
             if (command.Throttle <= 0.02f && command.Brake <= 0.02f && Mathf.Abs(command.Steer) <= 0.1f && !command.Handbrake)

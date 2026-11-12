@@ -1,3 +1,5 @@
+> Historical initial-shell report. The current UI and finish behavior are documented in VisualRefreshValidation.md. The old pre-finish approach braking described below has been removed.
+
 # Game shell validation — 2026-11-12
 
 Unity 6000.3.17f1, Editor Play Mode, Kitwright Unity MCP. All progression tests used unique QA PlayerPrefs profiles. The Player profile was not cleared. No physical Quest, MOZA, Thrustmaster or motion platform was tested.

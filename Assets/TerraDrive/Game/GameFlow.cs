@@ -23,7 +23,7 @@ namespace TerraDrive.Game
         public GameSave Store { get; private set; }
         public int CurrentLevel { get; private set; }
         private Screen screen, settingsParent, messageParent;
-        private int bindingCapture = -1;
+        private int bindingCapture = -1, settingsTab;
         private bool initialized, stopReported;
         private float statusAfter;
         private readonly string[] actions = { "Вверх", "Вниз", "Влево", "Вправо", "Подтверждение", "Назад / пауза" };
@@ -36,6 +36,8 @@ namespace TerraDrive.Game
             CurrentLevel = catalog.FindScene(gameObject.scene.path);
             menuInput.Action += Handle;
             menuInput.ButtonPressed += BindPressed;
+            panel.BackRequested += PanelBack;
+            panel.ConfigureScene(mainMenu, view.desktopCamera.transform);
             menuInput.Configure(Store.Data.menuButtons);
             ApplySettings();
             State = mainMenu ? FlowState.MainMenu : FlowState.Driving;
@@ -86,40 +88,46 @@ namespace TerraDrive.Game
             }
         }
 
-        private MenuOption Option(string title, Action click, string caption = "", string value = "", bool enabled = true) =>
-            new MenuOption { title = title, caption = caption, value = value, click = click, enabled = enabled };
+        private MenuOption Option(string title, Action click, string caption = "", string value = "", bool enabled = true, MenuIcon icon = MenuIcon.None) =>
+            new MenuOption { title = title, caption = caption, value = value, click = click, enabled = enabled, icon = icon };
+        private void PanelBack() => Handle(MenuAction.Back);
 
         public void ShowMain()
         {
             screen = Screen.Main;
-            panel.Show("TERRA DRIVE", "OFF-ROAD • VR EXPERIENCE", "Выберите маршрут. Почувствуйте дорогу.", new[]
+            panel.Show("TERRA DRIVE", "", "", new[]
             {
-                Option("Начать игру", ShowLevels, "Лесные маршруты и новые испытания", "01"),
-                Option("Настройки", () => Settings(Screen.Main), "Звук, управление и размещение меню", "02"),
-                Option("Выход", ShowQuit, "Завершить сеанс", "03")
-            }, Help);
+                Option("НАЧАТЬ ИГРУ", ShowLevels, icon: MenuIcon.Play),
+                Option("НАСТРОЙКИ", () => Settings(Screen.Main), icon: MenuIcon.Gear),
+                Option("ВЫХОД", ShowQuit, icon: MenuIcon.Power)
+            }, "", layout: MenuLayout.Main);
         }
 
         public void ShowLevels()
         {
             screen = Screen.Levels;
-            var options = new MenuOption[catalog.levels.Length + 1];
+            var options = new MenuOption[catalog.levels.Length];
             for (int i = 0; i < catalog.levels.Length; i++)
             {
                 int index = i;
                 var level = catalog.levels[i];
                 bool unlocked = Store.Unlocked(i);
-                string state = !unlocked ? "ЗАКРЫТ" : level.HasScene ? Store.Data.completed[i] ? "ПРОЙДЕН" : "ДОСТУПЕН" : "В РАЗРАБОТКЕ";
-                options[i] = Option($"{i + 1:00}   {level.title}", () => ChooseLevel(index),
-                    unlocked ? level.description : "Откроется после предыдущего маршрута", state, unlocked);
+                string state = unlocked && !level.HasScene ? "В РАЗРАБОТКЕ" : "";
+                options[i] = Option(level.title, () => ChooseLevel(index), level.description, state);
+                options[i].number = (i + 1).ToString("00");
+                options[i].locked = !unlocked;
             }
-            options[options.Length - 1] = Option("Назад", ReturnFromLevels);
-            panel.Show("Маршруты", "TERRA DRIVE / ВЫБОР УРОВНЯ", "Каждый маршрут открывает следующий.", options, Help);
+            panel.Show("ВЫБОР МАРШРУТА", "", "", options, "", layout: MenuLayout.Routes);
         }
 
         public void ChooseLevel(int index)
         {
-            if (index < 0 || index >= catalog.levels.Length || !Store.Unlocked(index)) return;
+            if (index < 0 || index >= catalog.levels.Length) return;
+            if (!Store.Unlocked(index))
+            {
+                Message("МАРШРУТ ЗАКРЫТ", "Сначала завершите предыдущий маршрут.", Screen.Levels);
+                return;
+            }
             var level = catalog.levels[index];
             if (!level.HasScene)
             {
@@ -135,34 +143,48 @@ namespace TerraDrive.Game
             else if (State == FlowState.Finished) ShowFinish();
             else ShowPause();
         }
-        private void Settings(Screen parent) { settingsParent = parent; ShowSettings(); }
-        private void ShowSettings()
+        private void Settings(Screen parent) { settingsParent = parent; settingsTab = 0; ShowSettings(); }
+        private void ShowSettings(int selected = 3)
         {
             screen = Screen.Settings;
-            var master = Option("Общая громкость", null, "← → — изменить", Mathf.RoundToInt(Store.Data.masterVolume * 100) + "%");
-            master.progress = Store.Data.masterVolume;
-            master.adjust = n => { Store.Data.masterVolume = Mathf.Clamp01(Store.Data.masterVolume + n * .05f); ApplySettings(); RefreshSettings(0); };
-            var engine = Option("Громкость двигателя", null, "← → — изменить", Mathf.RoundToInt(Store.Data.engineVolume * 100) + "%");
-            engine.progress = Store.Data.engineVolume;
-            engine.adjust = n => { Store.Data.engineVolume = Mathf.Clamp01(Store.Data.engineVolume + n * .05f); ApplySettings(); RefreshSettings(1); };
-            var mode = Option("Источник управления", () => ChangeMode(1), "← → — Keyboard / Auto / MOZA", ModeName(Store.Data.controlMode));
-            mode.adjust = ChangeMode;
-            panel.Show("Настройки", "TERRA DRIVE / ПАРАМЕТРЫ", "Настройки сохраняются для следующих запусков.", new[]
+            var options = new System.Collections.Generic.List<MenuOption>();
+            var titles = new[] { "ЗВУК", "УПРАВЛЕНИЕ", "VR" };
+            var icons = new[] { MenuIcon.Speaker, MenuIcon.Gamepad, MenuIcon.Headset };
+            for (int i = 0; i < 3; i++)
             {
-                master, engine, mode,
-                Option("Кнопки меню MOZA", ShowBindings, "Назначьте кнопки своего руля"),
-                Option("Разместить меню перед взглядом", () => { PlaceAtView(); panel.SetHelp("Панель размещена. Отслеживание головы продолжает работать."); },
-                    "Для удобного положения панели в VR"),
-                Option("Назад", CloseSettings, "Сохранить и вернуться")
-            }, InputStatus());
+                int index = i;
+                var tab = Option(titles[i], () => { settingsTab = index; ShowSettings(); }, icon: icons[i]);
+                tab.section = true; tab.activeSection = settingsTab == i;
+                tab.adjust = n => { settingsTab = (index + n + 3) % 3; ShowSettings(); };
+                options.Add(tab);
+            }
+            if (settingsTab == 0)
+            {
+                var master = Option("Общая громкость", null, value: Mathf.RoundToInt(Store.Data.masterVolume * 100) + "%");
+                master.progress = Store.Data.masterVolume;
+                master.adjust = n => { Store.Data.masterVolume = Mathf.Clamp01(Store.Data.masterVolume + n * .05f); ApplySettings(); ShowSettings(3); };
+                var engine = Option("Громкость двигателя", null, value: Mathf.RoundToInt(Store.Data.engineVolume * 100) + "%");
+                engine.progress = Store.Data.engineVolume;
+                engine.adjust = n => { Store.Data.engineVolume = Mathf.Clamp01(Store.Data.engineVolume + n * .05f); ApplySettings(); ShowSettings(4); };
+                options.Add(master); options.Add(engine);
+            }
+            else if (settingsTab == 1)
+            {
+                var mode = Option("Источник управления", () => ChangeMode(1), "← → — изменить", ModeName(Store.Data.controlMode));
+                mode.adjust = ChangeMode;
+                options.Add(mode);
+                options.Add(Option("Кнопки меню MOZA", ShowBindings, "Назначить кнопки своего руля"));
+            }
+            else options.Add(Option("Меню перед взглядом", () => { PlaceAtView(); panel.SetHelp("Положение панели обновлено."); }, "Изменяется только положение меню"));
+            panel.Show("НАСТРОЙКИ", "", "", options.ToArray(), settingsTab == 1 ? InputStatus() : settingsTab == 0 ? "← → — изменить значение" : "", selected, MenuLayout.Settings);
         }
         private static string ModeName(int mode) => mode == 0 ? "Keyboard" : mode == 1 ? "Auto" : "MOZA";
-        private void RefreshSettings(int row) { ShowSettings(); panel.Move(0); for (int i = 0; i < row; i++) panel.Move(1); }
+        private void RefreshSettings(int row) => ShowSettings(3 + row);
         private void ChangeMode(int change)
         {
             Store.Data.controlMode = (Store.Data.controlMode + change + 3) % 3;
             ApplySettings();
-            RefreshSettings(2);
+            RefreshSettings(0);
         }
         public void ApplySettings()
         {
@@ -176,7 +198,12 @@ namespace TerraDrive.Game
         private string InputStatus()
         {
             var source = menuInput.source;
-            return source == null ? Help : "Источник: " + source.Selected + "  •  " + source.SdkStatus + "\n← → — изменить     Esc — сохранить и вернуться";
+            if (source == null) return "Управление с клавиатуры";
+            string selected = source.Mode == DrivingInputMode.Keyboard || source.Selected.ToString() == "Keyboard"
+                ? "Клавиатура" : source.Raw.Connected
+                    ? source.backend == MozaBackend.SoftwareSimulator ? "Программный источник MOZA" : "MOZA"
+                    : "MOZA не подключён — меню доступно с клавиатуры";
+            return "Текущий источник: " + selected;
         }
         private void CloseSettings()
         {
@@ -199,7 +226,7 @@ namespace TerraDrive.Game
             }
             options[6] = Option("Назад", () => { Store.Save(); ShowSettings(); });
             panel.Show("Кнопки руля", "TERRA DRIVE / MOZA", "Номера зависят от модели и прошивки руля.", options,
-                "Используется существующий поток кнопок MOZA.\nДля назначения выберите Auto или MOZA в настройках.");
+                "Выберите Auto или MOZA в настройках управления. Enter — назначить; ← — очистить.", layout: MenuLayout.Bindings);
         }
         private void Capture(int index)
         {
@@ -241,13 +268,13 @@ namespace TerraDrive.Game
         {
             screen = Screen.Pause;
             bool ready = vehicleStop.Stopped;
-            panel.Show("Пауза", "TERRA DRIVE / ЛЕСНАЯ ДОЛИНА", ready ? "Маршрут ждёт вас." : "Плавное торможение…", new[]
+            panel.Show("ПАУЗА", "", "", new[]
             {
-                Option("Продолжить", Resume, "", "", ready),
-                Option("Настройки", () => Settings(Screen.Pause)),
-                Option("Перезапустить уровень", () => Load(gameObject.scene.path), "", "", ready),
-                Option("Главное меню", () => Load(catalog.mainMenuScene), "", "", ready)
-            }, ready ? Help : "Дождитесь остановки багги. Движения головы доступны.");
+                Option("ПРОДОЛЖИТЬ", Resume, enabled: ready, icon: MenuIcon.Play),
+                Option("НАСТРОЙКИ", () => Settings(Screen.Pause), icon: MenuIcon.Gear),
+                Option("ПЕРЕЗАПУСТИТЬ", () => Load(gameObject.scene.path), enabled: ready, icon: MenuIcon.Restart),
+                Option("В ГЛАВНОЕ МЕНЮ", () => Load(catalog.mainMenuScene), enabled: ready, icon: MenuIcon.Home)
+            }, ready ? "" : "Плавное торможение…", layout: MenuLayout.Buttons);
         }
         public void Resume()
         {
@@ -256,9 +283,9 @@ namespace TerraDrive.Game
             State = FlowState.Driving;
             panel.Hide();
         }
-        public bool CompleteLevel()
+        public bool CompleteLevel(TerraDrive.Environment.ForestRoute runOut = null)
         {
-            if (State != FlowState.Driving || !vehicleStop.Begin()) return false;
+            if (State != FlowState.Driving || !vehicleStop.Begin(runOut)) return false;
             Store.Complete(CurrentLevel);
             State = FlowState.Finishing;
             stopReported = false;
@@ -273,18 +300,18 @@ namespace TerraDrive.Game
             int next = CurrentLevel + 1;
             bool ready = vehicleStop.Stopped;
             bool last = next >= catalog.levels.Length;
-            panel.Show("Маршрут завершён!", "TERRA DRIVE / ФИНИШ",
-                catalog.levels[CurrentLevel].title + (ready ? "\nПрогресс сохранён." : "\nПлавное торможение…"), new[]
+            panel.Show("МАРШРУТ ЗАВЕРШЁН!", "", catalog.levels[CurrentLevel].title, new[]
             {
-                Option(last ? "Выбор уровня" : catalog.levels[next].HasScene ? "Следующий уровень" : "Следующий уровень в разработке",
-                    () => { if (last) ShowLevels(); else ChooseLevel(next); }, "", "", ready),
-                Option("Повторить уровень", () => Load(gameObject.scene.path), "", "", ready),
-                Option("Главное меню", () => Load(catalog.mainMenuScene), "", "", ready)
-            }, ready ? Help : "Дождитесь остановки багги. Прогресс уже записан.");
+                Option(last ? "ВЫБОР МАРШРУТА" : "СЛЕДУЮЩИЙ МАРШРУТ",
+                    () => { if (last) ShowLevels(); else ChooseLevel(next); }, enabled: ready, icon: MenuIcon.Arrow),
+                Option("ПОВТОРИТЬ МАРШРУТ", () => Load(gameObject.scene.path), enabled: ready, icon: MenuIcon.Restart),
+                Option("В ГЛАВНОЕ МЕНЮ", () => Load(catalog.mainMenuScene), enabled: ready, icon: MenuIcon.Home)
+            }, ready ? "" : "Плавное торможение…", layout: MenuLayout.Finish);
+            panel.PlaceFinishAtView(view.ActiveMode == VehicleXRMode.ViewMode.Desktop ? view.desktopCamera : view.xrCamera);
         }
         private void Update()
         {
-            if (initialized && screen == Screen.Settings && Time.unscaledTime >= statusAfter)
+            if (initialized && screen == Screen.Settings && settingsTab == 1 && Time.unscaledTime >= statusAfter)
             {
                 statusAfter = Time.unscaledTime + .5f;
                 panel.SetHelp(InputStatus());
@@ -308,22 +335,22 @@ namespace TerraDrive.Game
             Vector3 forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < .1f) forward = camera.transform.forward;
             if (!mainMenu) panel.transform.SetParent(view.seatAnchor.transform, true);
-            panel.transform.SetPositionAndRotation(camera.transform.position + forward * 1.9f - Vector3.up * .12f,
+            panel.transform.SetPositionAndRotation(camera.transform.position + forward * panel.theme.cockpitDistance - Vector3.up * .06f,
                 Quaternion.LookRotation(forward, Vector3.up));
+            panel.MarkManualPlacement();
         }
         private void Message(string title, string text, Screen parent)
         {
             screen = Screen.Message;
             messageParent = parent;
-            panel.Show(title, "TERRA DRIVE", text, new[] { Option("К выбору маршрута", ShowLevels) }, Help);
+            panel.Show(title, "", text, new[] { Option("НАЗАД", ShowLevels, icon: MenuIcon.Arrow) }, "", layout: MenuLayout.Dialog);
         }
         private void ShowQuit()
         {
             screen = Screen.Quit;
-            panel.Show("Завершить сеанс?", "TERRA DRIVE", "Настройки и прогресс будут сохранены.", new[]
+            panel.Show("ВЫЙТИ ИЗ ИГРЫ?", "", "Прогресс и настройки сохраняются автоматически.", new[]
             {
-                Option("Остаться", ShowMain),
-                Option("Выйти из игры", () =>
+                Option("ДА", () =>
                 {
                     Store.Save();
 #if UNITY_EDITOR
@@ -331,8 +358,9 @@ namespace TerraDrive.Game
 #else
                     Application.Quit();
 #endif
-                })
-            }, Help);
+                }, icon: MenuIcon.Check),
+                Option("НЕТ", ShowMain, icon: MenuIcon.Cross)
+            }, "", layout: MenuLayout.Dialog);
         }
         private void Back()
         {
@@ -343,7 +371,7 @@ namespace TerraDrive.Game
                 case Screen.Settings: CloseSettings(); break;
                 case Screen.Bindings: Store.Save(); ShowSettings(); break;
                 case Screen.Pause: Resume(); break;
-                case Screen.Finish: break;
+                case Screen.Finish: if (State == FlowState.Finished) ShowLevels(); break;
                 case Screen.Message: ShowScreen(messageParent); break;
                 case Screen.Quit: ShowMain(); break;
             }
@@ -373,6 +401,7 @@ namespace TerraDrive.Game
             if (menuInput == null) return;
             menuInput.Action -= Handle;
             menuInput.ButtonPressed -= BindPressed;
+            panel.BackRequested -= PanelBack;
         }
     }
 }
