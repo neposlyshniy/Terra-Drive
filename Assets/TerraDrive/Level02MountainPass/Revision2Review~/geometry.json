@@ -1,0 +1,21 @@
+{
+  "routeDesign": 1200,
+  "roadWithMicroProfile": 1200.19531,
+  "runout": 45,
+  "terrainSize": [
+    1000.0,
+    280.0,
+    1000.0
+  ],
+  "terrainHeightMin": 16.7148876,
+  "terrainHeightMax": 204.3301,
+  "roadHeightMin": 29.9765415,
+  "roadHeightMax": 87.76518,
+  "maxWheelTrackGrade": 16.6601639,
+  "maxCrossGrade": 3.539836,
+  "minTurnRadius": 14.6017056,
+  "roadRaycastMisses": 0,
+  "carCount": 1,
+  "xrOwners": 1,
+  "flowCount": 1
+}

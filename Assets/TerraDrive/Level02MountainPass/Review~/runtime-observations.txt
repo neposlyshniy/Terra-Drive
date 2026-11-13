@@ -1,0 +1,12 @@
+MOUNTAIN_FORD station=913,0001 speed=12,07179
+MOUNTAIN_RELOAD scene=Level02_MountainPass cars=1 rigs=1 engine=Off wheels=4 view=HeadPreview
+MOUNTAIN_PAUSE t=0 flow=Pausing locked=True engine=Off speed=0,000131916 wheels=4
+MOUNTAIN_PAUSE t=1 flow=Paused locked=True engine=Off speed=6,659286E-05 wheels=4
+MOUNTAIN_PAUSE t=2 flow=Driving locked=False engine=Off speed=0,0001189545 wheels=4
+MOUNTAIN_PAUSE t=3 flow=Driving locked=False engine=Starting speed=0,0001397104 wheels=4
+MOUNTAIN_PAUSE t=4 flow=Driving locked=False engine=Running speed=0,0001027485 wheels=4
+MOUNTAIN_PAUSE t=5 flow=Driving locked=False engine=Running speed=0,02391251 wheels=4
+MOUNTAIN_PAUSE t=6 flow=Driving locked=False engine=Running speed=0,01640167 wheels=4
+MOUNTAIN_PAUSE t=7 flow=Driving locked=False engine=Running speed=0,0001670032 wheels=4
+MOUNTAIN_PAUSE t=8 flow=Driving locked=False engine=Running speed=0,0001367164 wheels=4
+MOUNTAIN_PAUSE_RESULT flow=Driving locked=False speed=0,0001367164

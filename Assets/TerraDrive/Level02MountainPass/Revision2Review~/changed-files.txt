@@ -1,0 +1,55 @@
+CHANGED Assets/Scenes/Level02_MountainPass.unity
+CHANGED README.md
+CHANGED Editor\MountainPassBuilder.cs
+CHANGED Editor\MountainPassGeometry.cs
+ADDED Editor\MountainPassObstacles.cs
+ADDED Editor\MountainPassObstacles.cs.meta
+CHANGED Editor\MountainPassReview.cs
+CHANGED Materials\Route Post.mat
+CHANGED Meshes\River Water.asset
+CHANGED Meshes\Road_0000.asset
+CHANGED Meshes\Road_0060.asset
+CHANGED Meshes\Road_0120.asset
+CHANGED Meshes\Road_0180.asset
+CHANGED Meshes\Road_0240.asset
+CHANGED Meshes\Road_0300.asset
+CHANGED Meshes\Road_0360.asset
+CHANGED Meshes\Road_0420.asset
+CHANGED Meshes\Road_0480.asset
+CHANGED Meshes\Road_0540.asset
+CHANGED Meshes\Road_0600.asset
+CHANGED Meshes\Road_0660.asset
+CHANGED Meshes\Road_0720.asset
+CHANGED Meshes\Road_0780.asset
+CHANGED Meshes\Road_0840.asset
+CHANGED Meshes\Road_0900.asset
+CHANGED Meshes\Road_0960.asset
+CHANGED Meshes\Road_1020.asset
+CHANGED Meshes\Road_1080.asset
+CHANGED Meshes\Road_1140.asset
+CHANGED Meshes\Road_1200.asset
+CHANGED Meshes\Road_1260.asset
+CHANGED Meshes\Road_1320.asset
+CHANGED Meshes\Road_1380.asset
+CHANGED Meshes\Road_1440.asset
+CHANGED Meshes\Road_1500.asset
+CHANGED Meshes\Road_1560.asset
+CHANGED Meshes\Road_1620.asset
+CHANGED Meshes\Road_1680.asset
+CHANGED Meshes\Road_1740.asset
+CHANGED Meshes\Road_1800.asset
+CHANGED Meshes\Road_1860.asset
+CHANGED Meshes\Road_1920.asset
+CHANGED Meshes\Road_1980.asset
+CHANGED Meshes\Road_2040.asset
+CHANGED Meshes\Road_2100.asset
+CHANGED Meshes\Road_2160.asset
+CHANGED Meshes\Road_2220.asset
+CHANGED Meshes\Road_2280.asset
+CHANGED Meshes\Road_2340.asset
+CHANGED Meshes\Road_2400.asset
+CHANGED Meshes\Road_2460.asset
+ADDED Review~\Revision1Report.md
+CHANGED Terrain\MountainPass.asset
+CHANGED Textures\Surface Coverage.asset
+ADDED Revision2Review~/ — screenshots and validation records

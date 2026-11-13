@@ -1,0 +1,154 @@
+Existing-file configuration changes:
+Assets/TerraDrive/Game/Content/TerraDrive Levels.asset
+ProjectSettings/EditorBuildSettings.asset
+
+New or previously untracked Level02 files:
+Assets/Scenes/Level02_MountainPass.unity
+Assets/Scenes/Level02_MountainPass.unity.meta
+Assets/TerraDrive/Level02MountainPass.meta
+Assets/TerraDrive/Level02MountainPass/Editor.meta
+Assets/TerraDrive/Level02MountainPass/Editor/MountainPassBuilder.cs
+Assets/TerraDrive/Level02MountainPass/Editor/MountainPassBuilder.cs.meta
+Assets/TerraDrive/Level02MountainPass/Editor/MountainPassGeometry.cs
+Assets/TerraDrive/Level02MountainPass/Editor/MountainPassGeometry.cs.meta
+Assets/TerraDrive/Level02MountainPass/Editor/MountainPassReview.cs
+Assets/TerraDrive/Level02MountainPass/Editor/MountainPassReview.cs.meta
+Assets/TerraDrive/Level02MountainPass/Editor/MountainPassSystems.cs
+Assets/TerraDrive/Level02MountainPass/Editor/MountainPassSystems.cs.meta
+Assets/TerraDrive/Level02MountainPass/Materials.meta
+Assets/TerraDrive/Level02MountainPass/Materials/Embedded Stone.mat
+Assets/TerraDrive/Level02MountainPass/Materials/Embedded Stone.mat.meta
+Assets/TerraDrive/Level02MountainPass/Materials/Mountain Road.mat
+Assets/TerraDrive/Level02MountainPass/Materials/Mountain Road.mat.meta
+Assets/TerraDrive/Level02MountainPass/Materials/Mountain Sky.mat
+Assets/TerraDrive/Level02MountainPass/Materials/Mountain Sky.mat.meta
+Assets/TerraDrive/Level02MountainPass/Materials/Mountain Terrain.mat
+Assets/TerraDrive/Level02MountainPass/Materials/Mountain Terrain.mat.meta
+Assets/TerraDrive/Level02MountainPass/Materials/Route Post.mat
+Assets/TerraDrive/Level02MountainPass/Materials/Route Post.mat.meta
+Assets/TerraDrive/Level02MountainPass/Materials/Shallow River.mat
+Assets/TerraDrive/Level02MountainPass/Materials/Shallow River.mat.meta
+Assets/TerraDrive/Level02MountainPass/Meshes.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/River Water.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/River Water.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0000.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0000.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0060.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0060.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0120.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0120.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0180.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0180.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0240.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0240.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0300.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0300.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0360.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0360.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0420.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0420.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0480.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0480.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0540.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0540.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0600.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0600.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0660.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0660.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0720.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0720.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0780.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0780.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0840.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0840.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0900.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0900.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0960.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_0960.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1020.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1020.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1080.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1080.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1140.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1140.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1200.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1200.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1260.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1260.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1320.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1320.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1380.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1380.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1440.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1440.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1500.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1500.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1560.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1560.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1620.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1620.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1680.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1680.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1740.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1740.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1800.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1800.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1860.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1860.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1920.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1920.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1980.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_1980.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2040.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2040.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2100.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2100.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2160.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2160.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2220.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2220.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2280.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2280.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2340.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2340.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2400.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2400.asset.meta
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2460.asset
+Assets/TerraDrive/Level02MountainPass/Meshes/Road_2460.asset.meta
+Assets/TerraDrive/Level02MountainPass/README.md
+Assets/TerraDrive/Level02MountainPass/Review~/00-Route-annotated.png
+Assets/TerraDrive/Level02MountainPass/Review~/01-Terrain.png
+Assets/TerraDrive/Level02MountainPass/Review~/02-Route.png
+Assets/TerraDrive/Level02MountainPass/Review~/03-Climb.png
+Assets/TerraDrive/Level02MountainPass/Review~/04-Hairpin.png
+Assets/TerraDrive/Level02MountainPass/Review~/05-Rocky-road.png
+Assets/TerraDrive/Level02MountainPass/Review~/06-River-ford.png
+Assets/TerraDrive/Level02MountainPass/Review~/07-Driving-cabin.png
+Assets/TerraDrive/Level02MountainPass/Review~/09-XR-preview-ford.png
+Assets/TerraDrive/Level02MountainPass/Review~/10-Actual-XR-finish.png
+Assets/TerraDrive/Level02MountainPass/Review~/11-Fast-finish-cabin.png
+Assets/TerraDrive/Level02MountainPass/Review~/configuration-copy-audit.txt
+Assets/TerraDrive/Level02MountainPass/Review~/drive-fast-finish-result.json
+Assets/TerraDrive/Level02MountainPass/Review~/drive-fast-finish.csv
+Assets/TerraDrive/Level02MountainPass/Review~/drive-standard-result.json
+Assets/TerraDrive/Level02MountainPass/Review~/drive-standard.csv
+Assets/TerraDrive/Level02MountainPass/Review~/file-manifest.txt
+Assets/TerraDrive/Level02MountainPass/Review~/final-inspection.txt
+Assets/TerraDrive/Level02MountainPass/Review~/geometry.json
+Assets/TerraDrive/Level02MountainPass/Review~/keyboard-smoke.txt
+Assets/TerraDrive/Level02MountainPass/Review~/protected-files-audit.json
+Assets/TerraDrive/Level02MountainPass/Review~/runtime-observations.txt
+Assets/TerraDrive/Level02MountainPass/Terrain.meta
+Assets/TerraDrive/Level02MountainPass/Terrain/DryEarth.terrainlayer
+Assets/TerraDrive/Level02MountainPass/Terrain/DryEarth.terrainlayer.meta
+Assets/TerraDrive/Level02MountainPass/Terrain/ForestLitter.terrainlayer
+Assets/TerraDrive/Level02MountainPass/Terrain/ForestLitter.terrainlayer.meta
+Assets/TerraDrive/Level02MountainPass/Terrain/Grass.terrainlayer
+Assets/TerraDrive/Level02MountainPass/Terrain/Grass.terrainlayer.meta
+Assets/TerraDrive/Level02MountainPass/Terrain/MountainPass.asset
+Assets/TerraDrive/Level02MountainPass/Terrain/MountainPass.asset.meta
+Assets/TerraDrive/Level02MountainPass/Terrain/Rock.terrainlayer
+Assets/TerraDrive/Level02MountainPass/Terrain/Rock.terrainlayer.meta
+Assets/TerraDrive/Level02MountainPass/Textures.meta
+Assets/TerraDrive/Level02MountainPass/Textures/Surface Coverage.asset
+Assets/TerraDrive/Level02MountainPass/Textures/Surface Coverage.asset.meta

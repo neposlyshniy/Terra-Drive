@@ -1,0 +1,10 @@
+{
+  "branch": "feature/level02-mountain-pass",
+  "protectedFilesChecked": 702,
+  "changedExistingFiles": [
+    "Assets/TerraDrive/Game/Content/TerraDrive Levels.asset",
+    "ProjectSettings/EditorBuildSettings.asset"
+  ],
+  "level01Unchanged": true,
+  "explanation": "Only Level02 catalog scene path and build registration are expected existing-file changes."
+}

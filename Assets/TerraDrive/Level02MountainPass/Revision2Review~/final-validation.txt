@@ -1,0 +1,9 @@
+Final validation: Level02_MountainPass saved; Play Mode OFF; scene dirty=false.
+Missing references/scripts=0; cross-scene references=0.
+BasicCarController=1; VehicleXRMode=1; GameFlow=1.
+Original vehicle and XR prefab connections retained.
+Compilation errors: none. Console errors/warnings: none in final cached log reads.
+Player profile restored; test full-throttle flag disabled.
+User confirmed audio issue was disconnected headphones; audio system unchanged.
+Hardware output unavailable; native MOZA modules absent; 4DOF transport not started.
+No commit, merge or branch switch.

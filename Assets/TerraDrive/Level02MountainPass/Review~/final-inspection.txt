@@ -1,0 +1,16 @@
+Final Unity inspection:
+Scene: Assets/Scenes/Level02_MountainPass.unity
+Loaded scenes: 1
+Play Mode: OFF
+Scene dirty: false
+Missing references/scripts: 0
+Cross-scene references: 0
+BasicCarController: 1
+VehicleXRMode: 1
+GameFlow: 1
+VehicleInput: 1
+Compilation errors: none
+Console errors/warnings: none in final cache and Console reads
+Original vehicle and XR prefab connections retained.
+Profile restored to Player; test throttle flag disabled.
+No commit, merge or branch switch.
