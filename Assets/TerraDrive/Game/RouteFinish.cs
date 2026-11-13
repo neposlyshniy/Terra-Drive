@@ -49,6 +49,9 @@ namespace TerraDrive.Game
                 || flow.State != GameFlow.FlowState.Driving || !zone.bounds.Intersects(other.bounds)
                 || Coverage < FinishStation * requiredCoverage) return false;
             if (Vector3.Dot(body.linearVelocity, transform.forward) < .1f) return false;
+            // A long vehicle overlaps a thin trigger before reaching the painted/timber line.
+            // Accept completion only when the buggy's reference point has crossed that plane.
+            if (Vector3.Dot(body.position - transform.position, transform.forward) < 0f) return false;
             if (!flow.CompleteLevel(route)) return false;
             Completed = true;
             return true;

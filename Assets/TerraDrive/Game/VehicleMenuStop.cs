@@ -14,6 +14,10 @@ namespace TerraDrive.Game
         [Range(.05f, .4f)] public float stoppingBrake = .22f;
         [Min(.3f)] public float brakeRiseSeconds = .8f;
         [Min(.5f)] public float nominalDeceleration = 2.2f;
+        [Header("Confirmed finish only (pause settings above stay independent)")]
+        [Range(.05f, 1f)] public float finishStoppingBrake = .55f;
+        [Min(.3f)] public float finishBrakeRiseSeconds = .65f;
+        [Min(.5f)] public float finishNominalDeceleration = 5f;
         public bool Active { get; private set; }
         public bool Stopped { get; private set; }
         private float brake, steer, settled;
@@ -38,23 +42,26 @@ namespace TerraDrive.Game
         private void FixedUpdate()
         {
             if (!Active) return;
+            float strength = runOut != null ? finishStoppingBrake : stoppingBrake;
+            float riseSeconds = runOut != null ? finishBrakeRiseSeconds : brakeRiseSeconds;
+            float decelerationLimit = runOut != null ? finishNominalDeceleration : nominalDeceleration;
             float speed = vehicle.SpeedKph;
             bool quiet = speed < .08f && body.angularVelocity.sqrMagnitude < .08f;
             settled = quiet ? settled + Time.fixedDeltaTime : 0f;
             Stopped = settled >= .30f;
             float metresPerSecond = body.linearVelocity.magnitude;
-            float desiredDeceleration = Mathf.Min(nominalDeceleration, metresPerSecond / .8f);
+            float desiredDeceleration = Mathf.Min(decelerationLimit, metresPerSecond / .8f);
             float gravityAlongTravel = metresPerSecond > .02f
                 ? Vector3.Dot(Physics.gravity, body.linearVelocity / metresPerSecond) : 0f;
             float creepBlend = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.6f, 1.2f, metresPerSecond));
-            float target = quiet ? 1f : Mathf.Clamp(stoppingBrake
-                * Mathf.Max(0f, desiredDeceleration + gravityAlongTravel) / nominalDeceleration, 0f, .65f) * (1f - creepBlend);
+            float target = quiet ? 1f : Mathf.Clamp(strength
+                * Mathf.Max(0f, desiredDeceleration + gravityAlongTravel) / decelerationLimit, 0f, runOut != null ? 1f : .65f) * (1f - creepBlend);
             // Ease off pressure near rest before applying the holding brakes.
-            float rate = target < brake ? .8f : quiet ? 1f / brakeRiseSeconds : stoppingBrake / brakeRiseSeconds;
+            float rate = target < brake ? .8f : quiet ? 1f / riseSeconds : strength / riseSeconds;
             brake = Mathf.MoveTowards(brake, target, rate * Time.fixedDeltaTime);
             if (!quiet && creepBlend > 0f)
             {
-                brake = Mathf.Min(brake, stoppingBrake * (1f - creepBlend));
+                brake = Mathf.Min(brake, strength * (1f - creepBlend));
                 Vector3 tangentVelocity = Vector3.ProjectOnPlane(body.linearVelocity, vehicle.transform.up);
                 Vector3 gravity = Vector3.ProjectOnPlane(Physics.gravity, vehicle.transform.up);
                 // WheelCollider's static brake transition is abrupt near zero. A bounded
