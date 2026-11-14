@@ -1,0 +1,81 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mountain road - earth gravel stone plates
+  m_Shader: {fileID: 4800000, guid: 0c00bc75e239da14fae7aa725a4cd4b7, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _CoverageMap:
+        m_Texture: {fileID: 2800000, guid: a1c6a75bd3122ec40ba62eeb6e23dcb5, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Earth:
+        m_Texture: {fileID: 2800000, guid: 19df7ac8f8230c14cb6f9689b806f24a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EarthNormal:
+        m_Texture: {fileID: 2800000, guid: 6063cf4d5229a7d42baade71d038d9e8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Gravel:
+        m_Texture: {fileID: 2800000, guid: e4fb8d46a614f454d8c5486d7cb56dcf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GravelNormal:
+        m_Texture: {fileID: 2800000, guid: b54a5a26745ec57419da3accb29bc55d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Plate:
+        m_Texture: {fileID: 2800000, guid: 10bfc5029235a5c4cb0b38424d36072e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PlateNormal:
+        m_Texture: {fileID: 2800000, guid: bc367ea4e4835604bbbfe39272359d3b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Shoulder:
+        m_Texture: {fileID: 2800000, guid: 97b8718a77616f44aa967ae5750cc6e3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShoulderNormal:
+        m_Texture: {fileID: 2800000, guid: 4e3414278f5712942b6f959e658243f1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Stone:
+        m_Texture: {fileID: 2800000, guid: b486c85f31f5c5344ab137adc26b90fa, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneNormal:
+        m_Texture: {fileID: 2800000, guid: fa8f13efb06880c47a09d91af29664f2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _NormalStrength: 0.8
+    m_Colors:
+    - _CoverageRect: {r: -500, g: -500, b: 0.001, a: 0.001}
+    - _EarthTint: {r: 0.7, g: 0.67, b: 0.62, a: 1}
+    - _GravelTint: {r: 0.36, g: 0.39, b: 0.41, a: 1}
+    - _PlateTint: {r: 0.85, g: 0.9, b: 0.93, a: 1}
+    - _Scales: {r: 0.42, g: 1.1, b: 0.55, a: 0.3}
+    - _StoneTint: {r: 0.9, g: 0.92, b: 0.92, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -1,0 +1,10 @@
+{
+  "reliefContactSamples": 8550,
+  "waterContactSamples": 64,
+  "maxWaterDepth": 0.0617548153,
+  "peakSlip": 1.09595323,
+  "minSuspensionTravel": -1.43859E-06,
+  "maxSuspensionTravel": 0.9733599,
+  "platesCabinCaptured": true,
+  "fordCabinCaptured": true
+}

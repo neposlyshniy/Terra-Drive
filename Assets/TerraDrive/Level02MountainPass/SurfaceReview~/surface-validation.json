@@ -1,0 +1,16 @@
+{
+  "roadVerticesChecked": 43044,
+  "roadXZChanged": 0,
+  "roadCentreYChanged": 0,
+  "roadTriangleSetsChanged": 0,
+  "roadColliderMismatch": 0,
+  "maxAddedReliefMetres": 0.04799652,
+  "terrainHeightSamplesChanged": 1599,
+  "terrainChangesInsideProtectedRoad": 0,
+  "waterVertices": 18828,
+  "waterFootprintMaxOverflowMetres": 0.0,
+  "waterBlockingColliders": 0,
+  "waterDownFaces": 0,
+  "waterProviderMaxEncodedDepth": 0.0635,
+  "actualRoadFordDepth": 0.0532109067
+}

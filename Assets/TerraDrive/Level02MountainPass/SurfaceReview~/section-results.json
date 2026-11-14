@@ -1,0 +1,38 @@
+[
+  {
+    "section": "Gravel",
+    "samples": 47,
+    "minSpeed": 12.945,
+    "maxSpeed": 17.119,
+    "minRPM": 2253.27,
+    "maxRPM": 3662.118,
+    "minGrounded": 4.0
+  },
+  {
+    "section": "Stone",
+    "samples": 60,
+    "minSpeed": 8.46,
+    "maxSpeed": 17.02,
+    "minRPM": 1873.13,
+    "maxRPM": 3526.215,
+    "minGrounded": 4.0
+  },
+  {
+    "section": "Plates",
+    "samples": 64,
+    "minSpeed": 9.692,
+    "maxSpeed": 12.626,
+    "minRPM": 1450.001,
+    "maxRPM": 2066.259,
+    "minGrounded": 4.0
+  },
+  {
+    "section": "Ford",
+    "samples": 14,
+    "minSpeed": 6.311,
+    "maxSpeed": 7.307,
+    "minRPM": 1537.2,
+    "maxRPM": 1884.08,
+    "minGrounded": 4.0
+  }
+]
