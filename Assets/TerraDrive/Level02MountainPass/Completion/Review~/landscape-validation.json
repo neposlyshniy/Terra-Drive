@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "terrainLayerChangesOutsideLocalMountains": 0,
+  "changedLayerCells": 24335,
+  "terrainLayers": [
+    "Assets/TerraDrive/Level02MountainPass/SurfaceArt/Layers/Mountain Earth.terrainlayer",
+    "Assets/TerraDrive/Level02MountainPass/SurfaceArt/Layers/Grey Rock.terrainlayer",
+    "Assets/TerraDrive/Level02MountainPass/SurfaceArt/Layers/Moss and Grass.terrainlayer",
+    "Assets/TerraDrive/Level02MountainPass/SurfaceArt/Layers/Wet Mountain Soil.terrainlayer"
+  ],
+  "conifers": 2547,
+  "shrubs": 520,
+  "trunkColliders": 2547,
+  "relocatedNewTrunks": 0,
+  "roadIntrudingTrunks": [],
+  "outerBoundarySegments": 266,
+  "minimumBoundaryDistanceFromRoadEdge": 50.6970139
+}

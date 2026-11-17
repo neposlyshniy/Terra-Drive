@@ -1,0 +1,32 @@
+[
+  {
+    "station": 0.0,
+    "checkedBearings": "125..235 degrees (southern start opening)",
+    "total": 45,
+    "edgeSightLines": 0
+  },
+  {
+    "station": 55.0,
+    "checkedBearings": "125..235 degrees (southern start opening)",
+    "total": 45,
+    "edgeSightLines": 0
+  },
+  {
+    "station": 285.0,
+    "checkedBearings": "125..235 degrees (southern start opening)",
+    "total": 45,
+    "edgeSightLines": 0
+  },
+  {
+    "station": 305.0,
+    "checkedBearings": "125..235 degrees (southern start opening)",
+    "total": 45,
+    "edgeSightLines": 0
+  },
+  {
+    "station": 325.0,
+    "checkedBearings": "125..235 degrees (southern start opening)",
+    "total": 45,
+    "edgeSightLines": 0
+  }
+]

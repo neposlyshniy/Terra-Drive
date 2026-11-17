@@ -1,0 +1,13 @@
+{
+  "reason": "PASS - accepted finish and physical stop",
+  "elapsed": 429.0201,
+  "progress": 1270.70142,
+  "total": 1311.70142,
+  "maxSpeed": 18.3441544,
+  "maxLateral": 1.33532774,
+  "minUp": 0.902547538,
+  "completed": true,
+  "coverage": 1204.5,
+  "realHardware": false,
+  "poseAndVelocityWritesDuringDrive": 0
+}

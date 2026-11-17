@@ -1,0 +1,14 @@
+{
+  "origin": "(-500.00, 0.00, -500.00)",
+  "size": "(1000.00, 280.00, 1000.00)",
+  "heightmapResolution": 1025,
+  "materials": [
+    "Assets/TerraDrive/Level02MountainPass/SurfaceArt/Layers/Mountain Earth.terrainlayer",
+    "Assets/TerraDrive/Level02MountainPass/SurfaceArt/Layers/Grey Rock.terrainlayer",
+    "Assets/TerraDrive/Level02MountainPass/SurfaceArt/Layers/Moss and Grass.terrainlayer",
+    "Assets/TerraDrive/Level02MountainPass/SurfaceArt/Layers/Wet Mountain Soil.terrainlayer"
+  ],
+  "terrainMaterial": "Assets/TerraDrive/Level02MountainPass/Materials/Mountain Terrain.mat",
+  "roads": 2491,
+  "Length": 1245.0
+}

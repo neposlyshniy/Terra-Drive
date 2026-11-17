@@ -13,6 +13,8 @@ namespace TerraDrive.Environment
         [Range(0f, .25f)] public float irregularity = .12f;
         [Range(0f, 1f)] public float intensity = 1f;
         public int seed;
+        [Tooltip("Optional local response. Null preserves the original surface model.")]
+        public RoadSurfaceResponse response;
 
         public float Weight(Vector3 worldPoint)
         {

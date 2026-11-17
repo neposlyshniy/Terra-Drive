@@ -1,0 +1,11 @@
+{
+  "mature": 1550,
+  "saplings": 320,
+  "shrubs": 520,
+  "treeSources": [
+    "Assets/Polyeler/EssentialNaturePack/Prefabs/Pine.prefab",
+    "JapaneseCedar / JapaneseCypress LOD"
+  ],
+  "grassDrawDistance": 52,
+  "boundaryRoadClearance": 55
+}

@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "protectedEntries": 801,
+  "differences": [],
+  "terrainChangedSamples": 97733,
+  "terrainChangesOutsideLocalMountainArea": 0,
+  "terrainChangesWithin35mOfMainRoad": 0,
+  "maximumRaise": 152.228531,
+  "terrainSize": "(1000.00, 280.00, 1000.00)"
+}

@@ -7,20 +7,22 @@ namespace TerraDrive.Environment
     {
         [Tooltip("Half-size of the survey area. Keep the full basin inside this rectangle.")]
         public Vector2 surveyRadii = new Vector2(.85f, 2.5f);
-        [Range(.006f, .06f)] public float desiredDepth = .026f;
+        [Range(.006f, .28f)] public float desiredDepth = .026f;
         [HideInInspector, SerializeField] private int columns, rows;
         [HideInInspector, SerializeField] private Vector2 bakedRadii;
         [HideInInspector, SerializeField] private byte[] depths;
         private const float DepthStep = .0005f;
+        [HideInInspector,SerializeField] private float depthQuantization=DepthStep;
 
-        public void SetBakedDepths(int width, int height, Vector2 radii, float[] grid)
+        public void SetBakedDepths(int width, int height, Vector2 radii, float[] grid, float maximumDepth=.0635f)
         {
+            depthQuantization=Mathf.Max(DepthStep,maximumDepth/127f);
             columns = width;
             rows = height;
             bakedRadii = radii;
             depths = new byte[grid.Length];
             for (int i = 0; i < grid.Length; i++)
-                depths[i] = (byte)Mathf.Clamp(Mathf.RoundToInt(grid[i] / DepthStep) + 128, 0, 255);
+                depths[i] = (byte)Mathf.Clamp(Mathf.RoundToInt(grid[i] / depthQuantization) + 128, 0, 255);
         }
 
         public float DepthAt(Vector3 roadPoint)
@@ -39,7 +41,7 @@ namespace TerraDrive.Environment
                 ? depths[i] + u * (depths[i + 1] - depths[i]) + v * (depths[i + columns] - depths[i])
                 : depths[i + columns + 1] + (1f - u) * (depths[i + columns] - depths[i + columns + 1])
                     + (1f - v) * (depths[i + 1] - depths[i + columns + 1]);
-            return Mathf.Max(0f, Mathf.Min(realDepth, (depth - 128f) * DepthStep));
+            return Mathf.Max(0f, Mathf.Min(realDepth, (depth - 128f) * (depthQuantization>0?depthQuantization:DepthStep)));
         }
 
         private void OnDrawGizmosSelected()

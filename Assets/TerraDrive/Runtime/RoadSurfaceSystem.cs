@@ -7,10 +7,14 @@ namespace TerraDrive.Environment
     {
         private RoadSurfacePatch[] patches;
         private RoadPuddle[] puddles;
+        [Tooltip("Enable only with a RoadWaterResistance component. Removes the old constant water-drag proxy.")]
+        public bool hydrodynamicWater;
 
         public struct Sample
         {
             public float loose, wet, mud, water;
+            public float customWeight,customForward,customSideways,customRolling;
+            public bool hydrodynamicWater;
             public RoadCover Dominant => water > .15f ? RoadCover.ShallowWater : mud > .33f ? RoadCover.Mud
                 : wet > .30f ? RoadCover.WetDirt : loose > .45f ? RoadCover.LooseDirt : RoadCover.DryDirt;
 
@@ -20,11 +24,13 @@ namespace TerraDrive.Environment
                 {
                     float forward = Mathf.Lerp(Mathf.Lerp(1f, .88f, wet), .71f, mud);
                     float sideways = Mathf.Lerp(Mathf.Lerp(1f, .91f, wet), .79f, mud);
+                    forward=Mathf.Lerp(forward,customForward,customWeight);
+                    sideways=Mathf.Lerp(sideways,customSideways,customWeight);
                     return new SurfaceProperties
                     {
                         forwardGripMultiplier = Mathf.Min(forward, Mathf.Lerp(1f, .82f, water)),
                         sidewaysGripMultiplier = Mathf.Min(sideways, Mathf.Lerp(1f, .86f, water)),
-                        rollingResistance = Mathf.Lerp(Mathf.Lerp(0f, .006f, wet), .045f, mud) + .019f * water
+                        rollingResistance = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, .006f, wet), .045f, mud),customRolling,customWeight) + (hydrodynamicWater?0:.019f * water)
                     };
                 }
             }
@@ -40,11 +46,12 @@ namespace TerraDrive.Environment
 
         public Sample At(Vector3 position, bool includeWater = true)
         {
-            Sample sample = default;
+            Sample sample = default;sample.hydrodynamicWater=hydrodynamicWater;
             foreach (RoadSurfacePatch patch in patches)
             {
                 if (patch == null || !patch.isActiveAndEnabled) continue;
                 float weight = patch.Weight(position);
+                if(patch.response!=null && weight>sample.customWeight){sample.customWeight=weight;sample.customForward=patch.response.forwardGrip;sample.customSideways=patch.response.sidewaysGrip;sample.customRolling=patch.response.rollingResistance;}
                 switch (patch.cover)
                 {
                     case RoadCover.LooseDirt: sample.loose = Mathf.Max(sample.loose, weight); break;

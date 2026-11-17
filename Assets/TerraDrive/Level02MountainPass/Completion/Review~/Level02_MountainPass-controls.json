@@ -1,0 +1,788 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "one shared source / vehicle / XR / flow",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 2.87327512E-05,
+      "axis": 0.9,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "held axis on connection does not shift",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 3.92847724E-05,
+      "axis": 0.9,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "N forward becomes F",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 2.57208067E-05,
+      "axis": 0.9,
+      "Status": "Selected Forward; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "opposite excursion without centre cannot rearm",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 4.86283025E-05,
+      "axis": -0.9,
+      "Status": "Selected Forward; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "F backward becomes N",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.0001259785,
+      "axis": -0.9,
+      "Status": "Selected Neutral; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "held backward does not skip N",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 9.6986354E-05,
+      "axis": -0.9,
+      "Status": "Selected Neutral; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "N backward becomes R",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Reverse",
+      "speed": 4.009684E-05,
+      "axis": -0.9,
+      "Status": "Selected Reverse; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "R forward becomes N",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 8.8353976E-05,
+      "axis": 0.9,
+      "Status": "Selected Neutral; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "shift rejected without service brake",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.000165011312,
+      "axis": 0.9,
+      "Status": "Rejected: stop, release throttle, press service brake; centre to retry",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "pressing brake after rejected gesture does not queue shift",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.000101831058,
+      "axis": 0.9,
+      "Status": "Rejected: stop, release throttle, press service brake; centre to retry",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "new centred gesture accepted with brake",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 5.45083058E-05,
+      "axis": 0.9,
+      "Status": "Selected Forward; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "throttle blocks neutral shift too",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 4.965753E-05,
+      "axis": -0.9,
+      "Status": "Rejected: stop, release throttle, press service brake; centre to retry",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 1.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "release throttle does not execute rejected gesture",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 5.011405E-05,
+      "axis": -0.9,
+      "Status": "Rejected: stop, release throttle, press service brake; centre to retry",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "retry after centre reaches N",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.000133678812,
+      "axis": -0.9,
+      "Status": "Selected Neutral; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "axis inversion is shared and effective",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 6.671646E-05,
+      "axis": -0.9,
+      "Status": "Selected Forward; centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "keyboard N works with same safety guard",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 9.68014E-05,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "keyboard obeys service-brake requirement",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.000145072976,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "keyboard F still works when stopped and braked",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 5.18526031E-05,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "Space no longer commands handbrake",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.000182049873,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "software MOZA selected without native SDK",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 6.105965E-05,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "SDK START starts existing engine",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 4.71808453E-05,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "engine reaches Running",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.000128070533,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "analog gas 0,2",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 6.10105562E-05,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.175257742,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "analog gas 0,5",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.000148443258,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.484536082,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "analog gas 1",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 8.81270753E-05,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 1.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "physical B alone does not pause driving",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.000104211213,
+      "axis": 0.0,
+      "Status": "Selected Forward; centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "SDK MENU opens pause",
+      "passed": true,
+      "state": "Pausing",
+      "direction": "Neutral",
+      "speed": 4.49268846E-05,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.274999917,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "Dpad navigates actual pause rows",
+      "passed": true,
+      "state": "Paused",
+      "direction": "Neutral",
+      "speed": 5.89300362E-05,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": true,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "A opens actual settings",
+      "passed": true,
+      "state": "Paused",
+      "direction": "Neutral",
+      "speed": 8.344886E-05,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": true,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "keyboard horizontal adjustment changes volume",
+      "passed": true,
+      "state": "Paused",
+      "direction": "Neutral",
+      "speed": 0.000115252173,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": true,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "B returns from settings to pause",
+      "passed": true,
+      "state": "Paused",
+      "direction": "Neutral",
+      "speed": 4.38015741E-05,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": true,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "B returns from pause",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 2.82775836E-05,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "assignable ES button opens existing seat mode",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 2.43660852E-05,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": true,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "Dpad moves seat through existing API",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 5.24257666E-05,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": true,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "B cancels seat without opening pause",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 2.81019929E-05,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "START stops existing engine",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Neutral",
+      "speed": 0.0001184149,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "unchanged buggy physically accelerates",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 14.21661,
+      "axis": 0.0,
+      "Status": "Centre required",
+      "Armed": true,
+      "CurrentInput": {
+        "Throttle": 1.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "moving vehicle rejects shift",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 16.4564342,
+      "axis": -0.9,
+      "Status": "Rejected: stop, release throttle, press service brake; centre to retry",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 1.0,
+        "Brake": 0.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    },
+    {
+      "name": "native SDK never installed",
+      "passed": true,
+      "state": "Driving",
+      "direction": "Forward",
+      "speed": 0.0559206642,
+      "axis": -0.9,
+      "Status": "Rejected: stop, release throttle, press service brake; centre to retry",
+      "Armed": false,
+      "CurrentInput": {
+        "Throttle": 0.0,
+        "Brake": 1.0,
+        "Steer": 0.0,
+        "Handbrake": false,
+        "Nitro": false
+      },
+      "focus": true,
+      "keyboardId": 49,
+      "testKeyboardId": 49
+    }
+  ],
+  "moved": 2.34651613,
+  "nativeInstalls": 0,
+  "hardwareTested": false
+}

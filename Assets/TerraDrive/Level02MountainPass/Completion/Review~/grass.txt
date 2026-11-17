@@ -1,0 +1,1 @@
+15629 instanced clumps before density factor; draw distance 52 m

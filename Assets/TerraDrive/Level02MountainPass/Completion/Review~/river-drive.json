@@ -1,0 +1,44 @@
+{
+  "source": "drive.csv",
+  "softwareOnly": true,
+  "peakDragNewtons": 211.178,
+  "firstMeasuredWater": {
+    "time": 314.508,
+    "path": 893.376,
+    "station": 827,
+    "speed": 9.791,
+    "throttle": 0.358,
+    "brake": 0,
+    "lateral": 0.006,
+    "up": 1,
+    "grounded": 4,
+    "drag": 8.904,
+    "flow": "Driving"
+  },
+  "lastMeasuredWater": {
+    "time": 318.018,
+    "path": 902.376,
+    "station": 836.5,
+    "speed": 9.738,
+    "throttle": 0.368,
+    "brake": 0,
+    "lateral": 0.009,
+    "up": 1,
+    "grounded": 4,
+    "drag": 1.201,
+    "flow": "Driving"
+  },
+  "firstForceBelow001NewtonsAfterExit": {
+    "time": 319.524,
+    "path": 906.376,
+    "station": 840.5,
+    "speed": 9.883,
+    "throttle": 0.341,
+    "brake": 0,
+    "lateral": 0.001,
+    "up": 1,
+    "grounded": 4,
+    "drag": 0.002,
+    "flow": "Driving"
+  }
+}
