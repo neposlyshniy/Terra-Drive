@@ -22,9 +22,12 @@ namespace TerraDrive.Input.Moza.Editor
             if (source == null) { EditorGUILayout.LabelField("Откройте Forest Valley."); return; }
             var mode = (DrivingInputMode)EditorGUILayout.EnumPopup("Режим управления", source.Mode);
             if (mode != source.Mode) { Undo.RecordObject(source, "Change input mode"); source.Mode = mode; EditorUtility.SetDirty(source); }
-            var backend = (MozaBackend)EditorGUILayout.EnumPopup("Источник MOZA", source.backend);
-            if (backend != source.backend) { Undo.RecordObject(source, "Change MOZA backend"); source.backend = backend; EditorUtility.SetDirty(source); }
+            var shared=TerraDrive.Hardware.SimulatorControls.Current;
+            var backend = (MozaBackend)EditorGUILayout.EnumPopup("Источник MOZA (общий)", shared.backend);
+            if (backend != shared.backend) { shared.backend=backend;shared.Save(out _); }
+            source.backend=shared.backend;
             EditorGUILayout.LabelField("SDK", source.SdkStatus);
+            EditorGUILayout.LabelField("Угол / диапазон", source.SteeringStatus);
             EditorGUILayout.LabelField("Подключение", source.DeviceState.ToString());
             EditorGUILayout.LabelField("Текущий ввод", source.Selected.ToString());
             if (source.TryGetButtons(out var buttonFrame))
@@ -43,14 +46,13 @@ namespace TerraDrive.Input.Moza.Editor
                 EditorGUILayout.HelpBox("MOZA Pit House не готов. Запустите его и проверьте, что он видит устройство.", MessageType.Warning);
             if (source.Mode == DrivingInputMode.Auto && source.Selected == DrivingInputSource.Keyboard)
                 EditorGUILayout.HelpBox("Сейчас используется клавиатура. При передаче управления отпустите удерживаемые кнопки.", MessageType.Info);
-            if (source.WaitingForRelease) EditorGUILayout.HelpBox("Для передачи управления отпустите газ, тормоз и ручник, верните руль к центру.", MessageType.Warning);
+            if (source.WaitingForRelease) EditorGUILayout.HelpBox("Для передачи управления отпустите газ и тормоз, верните руль к центру.", MessageType.Warning);
             var command = source.Command; var raw = source.Raw;
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Канал", "Команда / исходное значение");
             EditorGUILayout.LabelField("Поворот", command.Steer.ToString("F3") + " / " + raw.Steering.ToString("F3"));
             EditorGUILayout.LabelField("Газ", command.Throttle.ToString("F3") + " / " + raw.Throttle.ToString("F3"));
             EditorGUILayout.LabelField("Тормоз", command.Brake.ToString("F3") + " / " + raw.Brake.ToString("F3"));
-            EditorGUILayout.LabelField("Ручник", command.Handbrake + " / " + raw.Handbrake.ToString("F3"));
             if (!string.IsNullOrEmpty(source.Error)) EditorGUILayout.HelpBox(source.Error, MessageType.Warning);
             if (source.backend == MozaBackend.SoftwareSimulator)
             {
@@ -60,11 +62,11 @@ namespace TerraDrive.Input.Moza.Editor
                 source.simulatedSteering = EditorGUILayout.Slider("Тестовый руль", source.simulatedSteering, -1, 1);
                 source.simulatedThrottle = EditorGUILayout.Slider("Тестовый газ", source.simulatedThrottle, 0, 1);
                 source.simulatedBrake = EditorGUILayout.Slider("Тестовый тормоз", source.simulatedBrake, 0, 1);
-                source.simulatedHandbrake = EditorGUILayout.Slider("Тестовый ручник", source.simulatedHandbrake, 0, 1);
             }
+            if(GUILayout.Button("Открыть общие настройки всех уровней")) TerraDrive.Hardware.Editor.SimulatorControlsWindow.Open();
             using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
                 if (GUILayout.Button("Повторить подключение / сбросить передачу управления")) source.RetryDevice();
-            if (!EditorApplication.isPlaying) EditorGUILayout.HelpBox("Play остановлен. Настройки калибровки находятся в Inspector объекта ввода. Сохранённый режим по умолчанию: Keyboard.", MessageType.None);
+            if (!EditorApplication.isPlaying) EditorGUILayout.HelpBox("Play остановлен. Калибровка, backend и кнопки общие: Hardware → Shared simulator controls. Режим здесь временный; постоянный Keyboard/Auto/MOZA сохраняется игровыми настройками.", MessageType.None);
         }
     }
 }

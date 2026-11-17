@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Runtime.InteropServices;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Layouts;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.Utilities;
+using MotionCore.Vehicle.Controllers;
+using MotionCore.Vehicle.Core;
+using TerraDrive.Game;
+using TerraDrive.Input;
+using TerraDrive.Input.Moza;
+using TerraDrive.Motion;
+using TerraDrive.VR;
+using ThrustmasterT16000M;
+using Object=UnityEngine.Object;
+namespace TerraDrive.Hardware.Editor
+{
+    public static class SimulatorPreparationChecks
+    {
+        public const string Profile="QA_ControlsPreparation_v1",Dir="Library/ControlsPreparation";
+        static Keyboard keyboard,oldKeyboard;static InputDevice stick;static Joystick oldStick;
+        static MozaDrivingInput source;static BasicCarController car;static GameFlow flow;static DriverSeatAdjustment seat;
+        static T16000MDirectionSelector selector;static bool background;static InputSettings.BackgroundBehavior inputBackground;
+        static Vector3 seatBefore;static float volumeBefore;static int seatMoveButton;
+        static Queue<(Action action,double delay)> steps;static double due;static float moved;static Vector3 from;
+        static readonly List<object> checks=new();public static string Result {get;private set;}="Not run";
+        public static string Prepare(int index)
+        {
+            if(EditorApplication.isPlaying||UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)throw new InvalidOperationException("Stop Play and save pending edits.");
+            var qa=new GameSave(Profile);qa.Data.controlMode=0;qa.Save();
+            EditorSceneManager.OpenScene(HardwareReadinessAudit.Scenes[index]);SessionState.SetBool("TerraDrive.ControlsQA",true);return "QA profile queued";
+        }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+        static void ProfileBeforeScene(){if(SessionState.GetBool("TerraDrive.ControlsQA",false)){GameSave.ActiveProfile=Profile;SessionState.SetBool("TerraDrive.ControlsQA",false);}}
+        public static void Start()
+        {
+            if(!EditorApplication.isPlaying||source!=null||WindowsMozaDevice.HasOwner||NativeMozaSdkApi.InstallCalls!=0||T16000MInput.IsConnected)
+                throw new InvalidOperationException("Offline Play required with no real device/SDK owner.");
+            source=Object.FindFirstObjectByType<MozaDrivingInput>();car=Object.FindFirstObjectByType<BasicCarController>();flow=Object.FindFirstObjectByType<GameFlow>();
+            seat=Object.FindFirstObjectByType<DriverSeatAdjustment>();seatBefore=seat.Offset;seatMoveButton=seat.Offset.z<seat.limits.maximum.z-.02f?5:7;selector=car.GetComponent<T16000MDirectionSelector>();
+            flow.ReloadProfile(Profile);flow.Store.Data.masterVolume=.65f;source.backend=MozaBackend.SoftwareSimulator;source.Mode=DrivingInputMode.Keyboard;
+            var s=SimulatorControls.Current;s.backend=MozaBackend.SoftwareSimulator;s.menu=new[]{5,7,8,6,1,2};s.ignition=36;s.pause=38;s.seatToggle=24;s.seatUp=20;s.seatDown=21;s.seatReset=22;s.recenter=23;
+            s.axisCenter=.15f;s.axisEngage=.65f;s.invertLongitudinal=false;s.Save(out _);flow.menuInput.Configure(null);
+            background=Application.runInBackground;Application.runInBackground=true;inputBackground=InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            EditorApplication.playModeStateChanged+=OnState;
+            oldKeyboard=Keyboard.current;oldStick=Joystick.current;keyboard=InputSystem.AddDevice<Keyboard>("Simulator QA keyboard");
+            InputSystem.RegisterLayout("{\"name\":\"TerraDriveAxisQA\",\"extend\":\"Joystick\"}",name:"TerraDriveAxisQA",matches:new InputDeviceMatcher().WithInterface("TerraDriveQA").WithProduct("T\\.16000M AXIS QA"));
+            stick=InputSystem.AddDevice(new UnityEngine.InputSystem.Layouts.InputDeviceDescription{interfaceName="TerraDriveQA",product="T.16000M AXIS QA"});
+            checks.Clear();steps=new();Result="Running";Axis(.9f);Keys();
+            Add(()=>Check("one shared source / vehicle / XR / flow",Object.FindObjectsByType<BasicCarController>(FindObjectsSortMode.None).Length==1&&Object.FindObjectsByType<GameFlow>(FindObjectsSortMode.None).Length==1&&Object.FindObjectsByType<VehicleXRMode>(FindObjectsSortMode.None).Length==1),1);
+            Add(()=>Check("held axis on connection does not shift",car.Direction==DriveDirection.Neutral&&T16000MInput.IsConnected&&selector.RawAxis>.8f));
+            Add(()=>Keys(Key.S));Add(()=>Axis(0));Add(()=>Axis(.9f));Add(()=>Check("N forward becomes F",car.Direction==DriveDirection.Forward));
+            Add(()=>Axis(-.9f));Add(()=>Check("opposite excursion without centre cannot rearm",car.Direction==DriveDirection.Forward));
+            Add(()=>Axis(0));Add(()=>Axis(-.9f));Add(()=>Check("F backward becomes N",car.Direction==DriveDirection.Neutral),.5);
+            Add(()=>Check("held backward does not skip N",car.Direction==DriveDirection.Neutral));
+            Add(()=>Axis(0));Add(()=>Axis(-.9f));Add(()=>Check("N backward becomes R",car.Direction==DriveDirection.Reverse));
+            Add(()=>Axis(0));Add(()=>Axis(.9f));Add(()=>Check("R forward becomes N",car.Direction==DriveDirection.Neutral));
+            Add(()=>{Axis(0);Keys();});Add(()=>Axis(.9f));Add(()=>Check("shift rejected without service brake",car.Direction==DriveDirection.Neutral));
+            Add(()=>Keys(Key.S));Add(()=>Check("pressing brake after rejected gesture does not queue shift",car.Direction==DriveDirection.Neutral));
+            Add(()=>Axis(0));Add(()=>Axis(.9f));Add(()=>Check("new centred gesture accepted with brake",car.Direction==DriveDirection.Forward));
+            Add(()=>{Axis(0);Keys(Key.S,Key.W);});Add(()=>Axis(-.9f));Add(()=>Check("throttle blocks neutral shift too",car.Direction==DriveDirection.Forward));
+            Add(()=>Keys(Key.S));Add(()=>Check("release throttle does not execute rejected gesture",car.Direction==DriveDirection.Forward));
+            Add(()=>Axis(0));Add(()=>Axis(-.9f));Add(()=>Check("retry after centre reaches N",car.Direction==DriveDirection.Neutral));
+            Add(()=>{Axis(0);s.invertLongitudinal=true;s.Save(out _);});Add(()=>Axis(-.9f));Add(()=>Check("axis inversion is shared and effective",car.Direction==DriveDirection.Forward));
+            Add(()=>{Axis(0);s.invertLongitudinal=false;s.Save(out _);Keys(Key.S,Key.N);});Add(()=>Check("keyboard N works with same safety guard",car.Direction==DriveDirection.Neutral));
+            Add(()=>Keys());Add(()=>Keys(Key.F));Add(()=>Check("keyboard obeys service-brake requirement",car.Direction==DriveDirection.Neutral));
+            Add(()=>Keys(Key.S));Add(()=>Keys(Key.S,Key.F));Add(()=>Check("keyboard F still works when stopped and braked",car.Direction==DriveDirection.Forward));
+            Add(()=>Keys(Key.S));Add(()=>Keys(Key.S,Key.N));Add(()=>Keys());Add(()=>Keys(Key.Space));Add(()=>Check("Space no longer commands handbrake",!car.CurrentInput.Handbrake&&car.CurrentInput.Brake==0));
+            Add(()=>{Keys();source.simulatedConnected=true;flow.Store.Data.controlMode=2;source.Mode=DrivingInputMode.MOZA;});
+            Add(()=>{Check("software MOZA selected without native SDK",source.Selected==DrivingInputSource.MOZA&&NativeMozaSdkApi.InstallCalls==0);Button(36);},.6);
+            Add(()=>{Check("SDK START starts existing engine",car.IgnitionState!=EngineState.Off);Button(0);},1.8);
+            Add(()=>Check("engine reaches Running",car.IgnitionState==EngineState.Running));
+            foreach(float amount in new[]{.2f,.5f,1f})
+            {float value=amount;Add(()=>source.simulatedThrottle=value);Add(()=>Check("analog gas "+value,Mathf.Abs(car.CurrentInput.Throttle-s.calibration.throttle.Map(value))<.02f));}
+            Add(()=>source.simulatedThrottle=0,.6);
+            Add(()=>Button(2));Add(()=>{Check("physical B alone does not pause driving",flow.State==GameFlow.FlowState.Driving);Button(0);});
+            Add(()=>Button(38));Add(()=>{Check("SDK MENU opens pause",flow.State==GameFlow.FlowState.Pausing||flow.State==GameFlow.FlowState.Paused);Button(0);},1.5);
+            Add(()=>Button(7));Add(()=>{Check("Dpad navigates actual pause rows",flow.panel.Selected==1);Button(0);});
+            Add(()=>Button(1));Add(()=>{Check("A opens actual settings",flow.panel.Layout==MenuLayout.Settings);Button(0);volumeBefore=flow.Store.Data.masterVolume;});
+            Add(()=>Keys(Key.RightArrow));Add(()=>{Keys();Check("keyboard horizontal adjustment changes volume",flow.Store.Data.masterVolume!=volumeBefore);});
+            Add(()=>Button(2));Add(()=>{Button(0);Check("B returns from settings to pause",flow.panel.Layout==MenuLayout.Buttons);});
+            Add(()=>Button(2));Add(()=>{Button(0);Check("B returns from pause",flow.State==GameFlow.FlowState.Driving);},.4);
+            Add(()=>Button(24));Add(()=>{Check("assignable ES button opens existing seat mode",seat.IsAdjusting);Button(0);});
+            Add(()=>Button(seatMoveButton));Add(()=>{Check("Dpad moves seat through existing API",Mathf.Abs(seat.Offset.z-seatBefore.z)>.005f);Button(0);});
+            Add(()=>Button(2));Add(()=>{Button(0);Check("B cancels seat without opening pause",!seat.IsAdjusting&&flow.State==GameFlow.FlowState.Driving);},.4);
+            Add(()=>Button(36));Add(()=>{Button(0);Check("START stops existing engine",car.IgnitionState!=EngineState.Running);},1.3);
+            Add(()=>{flow.Store.Data.controlMode=0;source.Mode=DrivingInputMode.Keyboard;Keys(Key.I);});Add(()=>{Keys(Key.S);},1.8);
+            Add(()=>Keys(Key.S,Key.F));Add(()=>{Keys(Key.W);from=car.transform.position;},1.7);
+            Add(()=>{moved=Vector3.Distance(car.transform.position,from);Check("unchanged buggy physically accelerates",moved>.1f&&car.SpeedKph>.1f);Axis(-.9f);},.25);
+            Add(()=>{Check("moving vehicle rejects shift",car.Direction==DriveDirection.Forward);Keys(Key.S);},1);
+            Add(()=>{Keys();Axis(0);Check("native SDK never installed",NativeMozaSdkApi.InstallCalls==0);Finish("PASS");});
+            EditorApplication.update+=Tick;due=EditorApplication.timeSinceStartup+1;
+        }
+        static void Add(Action a,double delay=.22)=>steps.Enqueue((a,delay));
+        static void Tick()
+        {
+            if(EditorApplication.timeSinceStartup<due)return;
+            try{if(steps.Count==0)return;var step=steps.Dequeue();step.action();due=EditorApplication.timeSinceStartup+step.delay;}
+            catch(Exception e){Finish("FAIL "+e);}
+        }
+        static void Check(string name,bool passed){checks.Add(new{name,passed,state=flow.State.ToString(),direction=car.Direction.ToString(),speed=car.SpeedKph,axis=selector.RawAxis,selector.Status,selector.Armed,car.CurrentInput,focus=Application.isFocused,keyboardId=Keyboard.current?.deviceId,testKeyboardId=keyboard?.deviceId});if(!passed)throw new InvalidOperationException(name);}
+        static void Keys(params Key[] keys){keyboard.MakeCurrent();InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));}
+        static void Button(int n){source.simulatedButtonsLow=n==0?0:1UL<<n;}
+        static void Axis(float y)=>InputSystem.QueueStateEvent(stick,new AxisState{stick=new Vector2(0,y)});
+        static void OnState(PlayModeStateChange s){if(s==PlayModeStateChange.ExitingPlayMode&&source!=null)Finish("Interrupted");}
+        static void Finish(string status)
+        {
+            EditorApplication.update-=Tick;EditorApplication.playModeStateChanged-=OnState;
+            if(keyboard!=null){Keys();InputSystem.RemoveDevice(keyboard);keyboard=null;}if(stick!=null){InputSystem.RemoveDevice(stick);stick=null;}
+            if(oldKeyboard!=null&&oldKeyboard.added)oldKeyboard.MakeCurrent();if(oldStick!=null&&oldStick.added)oldStick.MakeCurrent();
+            if(source!=null){Button(0);source.Mode=DrivingInputMode.Keyboard;source.backend=MozaBackend.WindowsSdk;source.simulatedThrottle=source.simulatedBrake=source.simulatedSteering=0;source.simulatedConnected=source.freezeSimulator=false;}
+            if(flow!=null&&GameSave.ActiveProfile==Profile){flow.Store.Data.controlMode=0;flow.Store.Save();}
+            Application.runInBackground=background;InputSystem.settings.backgroundBehavior=inputBackground;
+            Directory.CreateDirectory(Dir);Result=Newtonsoft.Json.JsonConvert.SerializeObject(new{status,checks,moved,nativeInstalls=NativeMozaSdkApi.InstallCalls,hardwareTested=false},Newtonsoft.Json.Formatting.Indented);
+            File.WriteAllText(Dir+"/"+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name+"-controls.json",Result);source=null;
+        }
+        [StructLayout(LayoutKind.Explicit,Size=12)]
+        struct AxisState:IInputStateTypeInfo
+        {public FourCC format=>new FourCC('J','O','Y');[FieldOffset(0)] public uint buttons;[FieldOffset(4)] public Vector2 stick;}
+    }
+}

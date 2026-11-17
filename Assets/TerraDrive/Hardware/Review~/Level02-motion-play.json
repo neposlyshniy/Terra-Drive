@@ -1,0 +1,96 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "fresh in-memory source",
+      "pass": true,
+      "state": "Fresh"
+    },
+    {
+      "name": "editor pause immediately invalidates snapshot",
+      "pass": true,
+      "state": "Paused"
+    },
+    {
+      "name": "paused editor retains zero snapshot",
+      "pass": true,
+      "state": "Paused"
+    },
+    {
+      "name": "resume re-primes sampling",
+      "pass": true,
+      "state": "Fresh"
+    },
+    {
+      "name": "timeScale pause invalidates read",
+      "pass": true,
+      "state": "Paused"
+    },
+    {
+      "name": "timeScale pause remains invalid",
+      "pass": true,
+      "state": "Paused"
+    },
+    {
+      "name": "timeScale resume",
+      "pass": true,
+      "state": "Fresh"
+    },
+    {
+      "name": "real clock detects stalled physics",
+      "pass": true,
+      "state": "Stale"
+    },
+    {
+      "name": "stale recovery takes new velocity baseline",
+      "pass": true,
+      "state": "Fresh"
+    },
+    {
+      "name": "explicit stop stays stopped",
+      "pass": true,
+      "state": "Stopped"
+    },
+    {
+      "name": "explicit restart",
+      "pass": true,
+      "state": "Fresh"
+    },
+    {
+      "name": "duplicate rejected without replacing original",
+      "pass": true,
+      "state": "Fresh"
+    },
+    {
+      "name": "component disable releases owner and clears data",
+      "pass": true,
+      "state": "Stopped"
+    },
+    {
+      "name": "missing Rigidbody detected",
+      "pass": true,
+      "state": "Stopped"
+    },
+    {
+      "name": "component enable re-primes source",
+      "pass": true,
+      "state": "Fresh"
+    },
+    {
+      "name": "invalid filter latches fault and invalidates data",
+      "pass": true,
+      "state": "Faulted"
+    },
+    {
+      "name": "fault reset recovers",
+      "pass": true,
+      "state": "Fresh"
+    },
+    {
+      "name": "no hardware components or native SDK modules",
+      "pass": true,
+      "state": "Fresh"
+    }
+  ],
+  "hardware": "{\"policyApplied\":true,\"mozaAutoCreate\":false,\"hardwareComponents\":[],\"nativeSdkModules\":[],\"physicalOutputAvailable\":false}"
+}

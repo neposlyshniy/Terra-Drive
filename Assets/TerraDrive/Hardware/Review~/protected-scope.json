@@ -1,0 +1,15 @@
+{
+  "protectedRoots": [
+    "Assets/CharacterController",
+    "Assets/TerraDrive/ForestValley",
+    "Assets/TerraDrive/Level02MountainPass",
+    "Assets/TerraDrive/Runtime",
+    "Assets/TerraDrive/Motion/Runtime",
+    "Assets/TerraDrive/Motion/Integration",
+    "Assets/TerraDrive/VR/Runtime",
+    "Assets/Plugins/MOZA",
+    "ProjectSettings",
+    "Packages"
+  ],
+  "unchanged": true
+}

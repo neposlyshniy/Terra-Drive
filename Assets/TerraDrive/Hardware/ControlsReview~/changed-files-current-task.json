@@ -1,0 +1,37 @@
+{
+  "created": [
+    "Assets/TerraDrive/Hardware/Runtime/SimulatorControls.cs",
+    "Assets/TerraDrive/Hardware/Runtime/XDOFTelemetryAdapter.cs",
+    "Assets/TerraDrive/Hardware/Resources/Simulator Controls.asset",
+    "Assets/TerraDrive/Hardware/Editor/SimulatorControlsWindow.cs",
+    "Assets/TerraDrive/Hardware/Editor/SimulatorPreparationChecks.cs",
+    "Assets/TerraDrive/Hardware/Editor/SimulatorSceneChecks.cs",
+    "Assets/TerraDrive/Hardware/Editor/XDOFAdapterChecks.cs",
+    "Tools/XDOFPrivateReceiver.ps1"
+  ],
+  "modified": [
+    "Assets/CharacterController/Scripts/Input/VehicleInput.cs",
+    "Assets/Plugins/4DOF/Runtime/MotionTelemetrySender.cs",
+    "Assets/Plugins/ThrustmasterT16000M/Runtime/T16000MInput.cs",
+    "Assets/Plugins/ThrustmasterT16000M/Runtime/T16000MManager.cs",
+    "Assets/Scenes/Level01_ForestValley.unity",
+    "Assets/Scenes/Level02_MountainPass.unity",
+    "Assets/TerraDrive/Game/GameFlow.cs",
+    "Assets/TerraDrive/Game/MenuInput.cs",
+    "Assets/TerraDrive/Input/T16000MDirectionSelector.cs",
+    "Assets/TerraDrive/Input/Moza/Runtime/MozaDrivingInput.cs",
+    "Assets/TerraDrive/Input/Moza/Runtime/MozaInputModel.cs",
+    "Assets/TerraDrive/Input/Moza/Editor/MozaInputValidation.cs",
+    "Assets/TerraDrive/Input/Moza/Editor/MozaDiagnosticsWindow.cs",
+    "Assets/TerraDrive/Input/Moza/README.md",
+    "Assets/TerraDrive/VR/Runtime/DriverSeatAdjustment.cs",
+    "Assets/TerraDrive/VR/Runtime/MozaSeatButtons.cs",
+    "Assets/TerraDrive/VR/Runtime/VehicleXRMode.cs",
+    "Assets/TerraDrive/VR/Editor/VehicleXRValidation.cs",
+    "Assets/TerraDrive/Hardware/Editor/HardwareDiagnosticsWindow.cs",
+    "Assets/TerraDrive/Hardware/Editor/HardwarePlayChecks.cs",
+    "Assets/TerraDrive/Hardware/README.md",
+    "Assets/TerraDrive/Motion/Integration/MemoryOnlyHardwarePolicy.cs"
+  ],
+  "note": "Unity metadata and ControlsReview~/Review~ reports accompany these files. Earlier dirty audit changes were preserved. No build, commit or branch switch."
+}

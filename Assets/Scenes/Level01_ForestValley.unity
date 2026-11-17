@@ -27828,7 +27828,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5866284431469743569, guid: 0dc1698094263e8469f527573c318863, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1798109027}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7472225623122722974, guid: 0dc1698094263e8469f527573c318863, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1487620423}
   m_SourcePrefab: {fileID: 100100000, guid: 0dc1698094263e8469f527573c318863, type: 3}
 --- !u!4 &106242387 stripped
 Transform:
@@ -27845,7 +27848,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1108941715092508790, guid: 0dc1698094263e8469f527573c318863, type: 3}
   m_PrefabInstance: {fileID: 106242386}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 922691324}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0f8f28f92dfc4e6c88b64ee2e9c6a9da, type: 3}
@@ -27861,7 +27864,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1839970645707683052, guid: 0dc1698094263e8469f527573c318863, type: 3}
   m_PrefabInstance: {fileID: 106242386}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 922691324}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca6a56ff659d1c24f89dbb3780641e1e, type: 3}
@@ -166801,6 +166804,7 @@ GameObject:
   - component: {fileID: 629505096}
   - component: {fileID: 629505095}
   - component: {fileID: 629505097}
+  - component: {fileID: 629505098}
   m_Layer: 0
   m_Name: Buggy motion telemetry - MEMORY ONLY
   m_TagString: Untagged
@@ -166874,6 +166878,25 @@ MonoBehaviour:
   testChannel: TerraDrive_4DOF_TEST
   nominalHz: 50
   maximumSampleAge: 0.25
+--- !u!114 &629505098
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 629505094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a52e6a3e1ba9be4ab61a37f5c1fdd12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Hardware.XDOFTelemetryAdapter
+  source: {fileID: 629505095}
+  hardwareOutputEnabled: 0
+  formatAndUnitsConfirmed: 0
+  profileAndSignsConfirmed: 0
+  dataLossResponseConfirmed: 0
+  confirmedXDofVersion: 
+  confirmedProfile: 
 --- !u!1001 &630135094
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -235747,6 +235770,11 @@ LODGroup:
     renderers:
     - renderer: {fileID: 922052334}
   m_Enabled: 1
+--- !u!1 &922691324 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7472225623122722974, guid: 0dc1698094263e8469f527573c318863, type: 3}
+  m_PrefabInstance: {fileID: 106242386}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &922973742
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -387866,12 +387894,27 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1367272285475875393, guid: 0dc1698094263e8469f527573c318863, type: 3}
   m_PrefabInstance: {fileID: 106242386}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 922691324}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 43cfcda420de5014e97b0426f4af609b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MotionCore.Vehicle.Core::MotionCore.Vehicle.Controllers.BuggyRigVisuals
+--- !u!114 &1487620423
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 922691324}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4ae7c42b4c53de438e77ae352a7ada4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Input.T16000MDirectionSelector
+  forwardButton: 0
+  neutralButton: 0
+  reverseButton: 0
 --- !u!1 &1487811783
 GameObject:
   m_ObjectHideFlags: 0

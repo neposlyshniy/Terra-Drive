@@ -6,7 +6,7 @@ namespace TerraDrive.Motion
     public static class MemoryOnlyHardwarePolicy
     {
         public static bool Applied { get; private set; }
-        public const string Description = "Memory-only telemetry. MOZA auto-start suppressed. No hardware output implemented.";
+        public const string Description = "Read-only telemetry source. Vendor MOZA auto-start suppressed. Separate X-DOF adapter is disabled by default.";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Apply()

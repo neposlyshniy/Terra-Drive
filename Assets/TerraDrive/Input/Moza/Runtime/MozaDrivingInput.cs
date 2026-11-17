@@ -17,8 +17,9 @@ namespace TerraDrive.Input.Moza
         [Header("SOFTWARE SIMULATOR ONLY — never vendor SDK state")]
         public bool simulatedConnected, freezeSimulator;
         [Range(-1, 1)] public float simulatedSteering;
-        [Range(0, 1)] public float simulatedThrottle, simulatedBrake, simulatedHandbrake;
-        public bool simulatedHandbrakeButton;
+        [Range(0, 1)] public float simulatedThrottle, simulatedBrake;
+        [HideInInspector] public float simulatedHandbrake;
+        [HideInInspector] public bool simulatedHandbrakeButton;
         [HideInInspector] public ulong simulatedButtonsLow, simulatedButtonsHigh;
         public bool TryGetButtons(out MozaButtonFrame frame)
         {
@@ -31,6 +32,16 @@ namespace TerraDrive.Input.Moza
         public bool WaitingForRelease => selector.WaitingForRelease;
         public CarInput Command { get; private set; }
         public MozaSample Raw => latest;
+        public string SteeringStatus
+        {
+            get
+            {
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                if (device is WindowsMozaDevice windows) return windows.SteeringStatus;
+#endif
+                return backend == MozaBackend.SoftwareSimulator ? "Software simulator; no physical degrees" : "SDK not polling";
+            }
+        }
         public MozaDeviceState DeviceState => device?.State ?? MozaDeviceState.Stopped;
         public string Error => bindingError ?? device?.Error ?? lastDeviceError ?? selector.Error;
         public bool OwnsInput => active == this && bound;
@@ -49,6 +60,8 @@ namespace TerraDrive.Input.Moza
 
         private void OnEnable()
         {
+            calibration=TerraDrive.Hardware.SimulatorControls.Current.calibration;
+            backend=TerraDrive.Hardware.SimulatorControls.Current.backend;
             if (active != null && active != this) { bindingError = "Another MOZA input selector is already active."; return; }
             if (vehicleInput == null || !vehicleInput.ClaimSource(this)) { bindingError = "VehicleInput missing or owned by another input source."; return; }
             active = this; bound = true; bindingError = null;
@@ -99,7 +112,7 @@ namespace TerraDrive.Input.Moza
             if (!OwnsInput || !isActiveAndEnabled || paused || editorPaused || Time.timeScale <= 0 || !configured || mode != appliedMode || backend != appliedBackend)
             { Command = default; return Command; }
             var command = selector.Select(mode, keyboard, latest, MotionClock.Now, calibration);
-            command.Handbrake = keyboard.Handbrake;
+            command.Handbrake = false; // Driver handbrake removed; internal parking locks remain.
             Command = command;
             return Command;
         }

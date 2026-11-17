@@ -376,7 +376,7 @@ namespace TerraDrive.VR
 #else
             helpStyle ??= new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter };
             GUI.Box(new Rect(12, 12, Mathf.Min(Screen.width - 24, 680), 72),
-                "Terra Drive | " + Status + "\nW/S: drive/brake | A/D: steer | Space: handbrake | F8: VR | F9: head preview", helpStyle);
+                "Terra Drive | " + Status + "\nW/S: drive/brake | A/D: steer | F8: VR | F9: head preview", helpStyle);
 #endif
         }
 

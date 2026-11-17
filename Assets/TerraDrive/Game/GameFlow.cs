@@ -26,7 +26,7 @@ namespace TerraDrive.Game
         private int bindingCapture = -1, settingsTab;
         private bool initialized, stopReported;
         private float statusAfter;
-        private readonly string[] actions = { "Вверх", "Вниз", "Влево", "Вправо", "Подтверждение", "Назад / пауза" };
+        private readonly string[] actions = { "Вверх", "Вниз", "Влево", "Вправо", "Подтверждение", "Назад / отмена" };
         private const string Help = "↑ ↓ — выбор     Enter — подтвердить     Esc — назад";
 
         private IEnumerator Start()
@@ -38,7 +38,7 @@ namespace TerraDrive.Game
             menuInput.ButtonPressed += BindPressed;
             panel.BackRequested += PanelBack;
             panel.ConfigureScene(mainMenu, view.desktopCamera.transform);
-            menuInput.Configure(Store.Data.menuButtons);
+            menuInput.Configure(PlayerPrefs.HasKey("TerraDrive.SimulatorControls.v1."+GameSave.ActiveProfile) ? null : Store.Data.menuButtons);
             ApplySettings();
             State = mainMenu ? FlowState.MainMenu : FlowState.Driving;
             if (mainMenu) ShowMain();
@@ -57,7 +57,7 @@ namespace TerraDrive.Game
         {
             GameSave.ActiveProfile = profile;
             Store = new GameSave(profile);
-            menuInput.Configure(Store.Data.menuButtons);
+            menuInput.Configure(PlayerPrefs.HasKey("TerraDrive.SimulatorControls.v1."+GameSave.ActiveProfile) ? null : Store.Data.menuButtons);
             ApplySettings();
             if (mainMenu) ShowMain();
         }
@@ -192,6 +192,11 @@ namespace TerraDrive.Game
             var audio = vehicleStop != null ? vehicleStop.vehicle.GetComponentInChildren<BuggyEngineAudio>() : null;
             if (audio != null) audio.UserVolume = Store.Data.engineVolume;
             if (menuInput.source != null)
+            {
+                var shared=TerraDrive.Hardware.SimulatorControls.Current;
+                menuInput.source.calibration=shared.calibration;menuInput.source.backend=shared.backend;
+            }
+            if (menuInput.source != null)
                 menuInput.source.Mode = Store.Data.controlMode == 0 ? DrivingInputMode.Keyboard
                     : Store.Data.controlMode == 1 ? DrivingInputMode.Auto : DrivingInputMode.MOZA;
         }
@@ -247,6 +252,7 @@ namespace TerraDrive.Game
                 { panel.SetHelp("Эта кнопка уже назначена. Выберите другую или очистите прежнее действие."); return; }
             var values = (int[])menuInput.Buttons.Clone();
             values[index] = number;
+            if(!TerraDrive.Hardware.SimulatorControls.Current.SetMenu(values)) { panel.SetHelp("Кнопка занята запуском, паузой или посадкой. Измените общий профиль."); return; }
             Store.Data.menuButtons = values;
             menuInput.Capturing = false;
             bindingCapture = -1;

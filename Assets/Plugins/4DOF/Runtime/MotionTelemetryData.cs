@@ -55,7 +55,7 @@ namespace _4DOF
             }
         }
 
-        /// <summary>Обнуляет все каналы — платформа уходит в нейтраль.</summary>
+        /// <summary>Обнуляет данные. Реакция платформы определяется X-DOF.</summary>
         public void Reset()
         {
             lock (_lock)
@@ -70,6 +70,20 @@ namespace _4DOF
             lock (_lock)
             {
                 System.Array.Copy(_values, buffer, ChannelCount);
+            }
+        }
+
+        /// <summary>Atomic finite snapshot. Never forward NaN/Infinity.</summary>
+        public bool TryCopyFinite(double[] buffer)
+        {
+            if (buffer == null || buffer.Length < ChannelCount)
+                throw new System.ArgumentException("Six-channel buffer required.", nameof(buffer));
+            lock (_lock)
+            {
+                for (int i = 0; i < ChannelCount; i++)
+                    if (double.IsNaN(_values[i]) || double.IsInfinity(_values[i])) return false;
+                System.Array.Copy(_values, buffer, ChannelCount);
+                return true;
             }
         }
 

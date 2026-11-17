@@ -1,0 +1,87 @@
+{
+  "records": [
+    {
+      "scene": "Assets/Scenes/Level01_ForestValley.unity",
+      "buggyPrefab": "Assets/CharacterController/Prefabs/Buggy_Vehicle.prefab",
+      "cars": 1,
+      "wheels": 4,
+      "missingScripts": 0,
+      "brokenReferences": [],
+      "mozaCount": 1,
+      "mozaLinked": true,
+      "mozaMode": "Keyboard",
+      "mozaBackend": "WindowsSdk",
+      "selectors": [
+        {
+          "path": "Buggy Vehicle",
+          "configuration": {
+            "MonoBehaviour": {
+              "m_Enabled": true,
+              "m_EditorHideFlags": 0,
+              "m_Name": "",
+              "m_EditorClassIdentifier": "Assembly-CSharp::TerraDrive.Input.T16000MDirectionSelector",
+              "forwardButton": 0,
+              "neutralButton": 0,
+              "reverseButton": 0
+            }
+          }
+        }
+      ],
+      "telemetryCount": 1,
+      "telemetryLinked": true,
+      "telemetryMode": "MemoryOnly",
+      "hardwareOutput": false,
+      "xrOwners": 1,
+      "xrLinked": true,
+      "xrStart": "Desktop",
+      "flowCount": 1,
+      "engineAudioCount": 1,
+      "activeCameras": 1,
+      "activeListeners": 1,
+      "unsafeSampleComponents": []
+    },
+    {
+      "scene": "Assets/Scenes/Level02_MountainPass.unity",
+      "buggyPrefab": "Assets/CharacterController/Prefabs/Buggy_Vehicle.prefab",
+      "cars": 1,
+      "wheels": 4,
+      "missingScripts": 0,
+      "brokenReferences": [],
+      "mozaCount": 1,
+      "mozaLinked": true,
+      "mozaMode": "Keyboard",
+      "mozaBackend": "WindowsSdk",
+      "selectors": [
+        {
+          "path": "Buggy Vehicle",
+          "configuration": {
+            "MonoBehaviour": {
+              "m_Enabled": true,
+              "m_EditorHideFlags": 0,
+              "m_Name": "",
+              "m_EditorClassIdentifier": "Assembly-CSharp::TerraDrive.Input.T16000MDirectionSelector",
+              "forwardButton": 0,
+              "neutralButton": 0,
+              "reverseButton": 0
+            }
+          }
+        }
+      ],
+      "telemetryCount": 1,
+      "telemetryLinked": true,
+      "telemetryMode": "MemoryOnly",
+      "hardwareOutput": false,
+      "xrOwners": 1,
+      "xrLinked": true,
+      "xrStart": "Desktop",
+      "flowCount": 1,
+      "engineAudioCount": 1,
+      "activeCameras": 1,
+      "activeListeners": 1,
+      "unsafeSampleComponents": []
+    }
+  ],
+  "physicsConfigurationDifferences": [],
+  "readOnly": true,
+  "activeBuildTarget": "StandaloneWindows64"
+}

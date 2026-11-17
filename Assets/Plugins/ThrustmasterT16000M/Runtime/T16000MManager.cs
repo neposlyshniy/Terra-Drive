@@ -76,6 +76,7 @@ namespace ThrustmasterT16000M
         private void OnDisable()
         {
             InputSystem.onDeviceChange -= HandleDeviceChange;
+            Bind(null); // Clear stale held/down buttons when polling stops.
         }
 
         private void HandleDeviceChange(InputDevice device, InputDeviceChange change)
@@ -131,6 +132,7 @@ namespace ThrustmasterT16000M
             if (T16000MInput.InvertThrottle)
                 throttle = 1f - throttle;
 
+            T16000MInput.LongitudinalRaw = _stick != null ? _stick.ReadUnprocessedValue().y : 0f;
             float y = ApplyDeadzone(stick.y, T16000MInput.StickDeadzone);
 
             T16000MInput.SetAxes(
@@ -192,6 +194,7 @@ namespace ThrustmasterT16000M
 
         private void Bind(InputDevice device)
         {
+            T16000MInput.SetConnected(false, null); // Also reset controls absent on the next layout.
             _device = device;
             Array.Clear(_buttons, 0, _buttons.Length);
             _stick = null;

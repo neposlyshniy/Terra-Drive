@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "scene starts Keyboard, no SDK session",
+      "passed": true
+    },
+    {
+      "name": "Keyboard W reaches existing SetInput",
+      "passed": true
+    },
+    {
+      "name": "Auto no simulated device uses keyboard",
+      "passed": true
+    },
+    {
+      "name": "Auto fallback W works",
+      "passed": true
+    },
+    {
+      "name": "connecting held wheel cannot accelerate",
+      "passed": true
+    },
+    {
+      "name": "released wheel arms input",
+      "passed": true
+    },
+    {
+      "name": "wheel and pedals reach production input without a physical handbrake",
+      "passed": true
+    },
+    {
+      "name": "disconnect clears gas and steer, held keyboard is gated",
+      "passed": true
+    },
+    {
+      "name": "keyboard returns after release",
+      "passed": true
+    },
+    {
+      "name": "explicit MOZA without device cannot use keyboard gas",
+      "passed": true
+    },
+    {
+      "name": "simulated connected wheel drives commands",
+      "passed": true
+    },
+    {
+      "name": "frozen sample expires before physics input",
+      "passed": true
+    },
+    {
+      "name": "duplicate selector rejected",
+      "passed": true
+    },
+    {
+      "name": "Keyboard closes simulated session",
+      "passed": true
+    },
+    {
+      "name": "native install count remains zero",
+      "passed": true
+    },
+    {
+      "name": "4DOF source still fresh",
+      "passed": true
+    }
+  ],
+  "hardware": "{\"policyApplied\":true,\"mozaAutoCreate\":false,\"hardwareComponents\":[],\"nativeSdkModules\":[],\"physicalOutputAvailable\":false}",
+  "limitation": "Simulated wheel data; no real MOZA SDK/device tested."
+}

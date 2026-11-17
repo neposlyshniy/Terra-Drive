@@ -1,0 +1,179 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "default calibration valid",
+      "passed": true
+    },
+    {
+      "name": "center and pedal rest",
+      "passed": true
+    },
+    {
+      "name": "full positive travel",
+      "passed": true
+    },
+    {
+      "name": "left travel and saturation",
+      "passed": true
+    },
+    {
+      "name": "dead zones",
+      "passed": true
+    },
+    {
+      "name": "asymmetric steering calibration",
+      "passed": true
+    },
+    {
+      "name": "steering inversion",
+      "passed": true
+    },
+    {
+      "name": "sensitivity and clamp",
+      "passed": true
+    },
+    {
+      "name": "pedal inversion and travel",
+      "passed": true
+    },
+    {
+      "name": "optional handbrake disabled by default",
+      "passed": true
+    },
+    {
+      "name": "boolean handbrake when enabled",
+      "passed": true
+    },
+    {
+      "name": "reject nonfinite setting не число",
+      "passed": true
+    },
+    {
+      "name": "reject nonfinite sample не число",
+      "passed": true
+    },
+    {
+      "name": "reject nonfinite setting бесконечность",
+      "passed": true
+    },
+    {
+      "name": "reject nonfinite sample бесконечность",
+      "passed": true
+    },
+    {
+      "name": "reject nonfinite setting -бесконечность",
+      "passed": true
+    },
+    {
+      "name": "reject nonfinite sample -бесконечность",
+      "passed": true
+    },
+    {
+      "name": "reject zero steering span",
+      "passed": true
+    },
+    {
+      "name": "reject zero pedal span",
+      "passed": true
+    },
+    {
+      "name": "reject invalid deadzone",
+      "passed": true
+    },
+    {
+      "name": "reject invalid timeout",
+      "passed": true
+    },
+    {
+      "name": "freshness and future/stale timestamps",
+      "passed": true
+    },
+    {
+      "name": "Keyboard ignores wheel and needs no calibration",
+      "passed": true
+    },
+    {
+      "name": "Auto without device immediately uses keyboard",
+      "passed": true
+    },
+    {
+      "name": "new wheel cannot inherit held pedals",
+      "passed": true
+    },
+    {
+      "name": "MOZA exclusive, keyboard not merged",
+      "passed": true
+    },
+    {
+      "name": "disconnect clears wheel immediately",
+      "passed": true
+    },
+    {
+      "name": "held keyboard W blocked after disconnect",
+      "passed": true
+    },
+    {
+      "name": "keyboard resumes after release",
+      "passed": true
+    },
+    {
+      "name": "explicit MOZA without device has no fallback commands",
+      "passed": true
+    },
+    {
+      "name": "frozen MOZA expires and resets commands",
+      "passed": true
+    },
+    {
+      "name": "fake SDK install once",
+      "passed": true
+    },
+    {
+      "name": "fake no-device response",
+      "passed": true
+    },
+    {
+      "name": "Pit House missing state",
+      "passed": true
+    },
+    {
+      "name": "SDK signed-axis mapping",
+      "passed": true
+    },
+    {
+      "name": "second SDK owner rejected",
+      "passed": true
+    },
+    {
+      "name": "cycle-loss axis contract from vendor",
+      "passed": true
+    },
+    {
+      "name": "SDK disconnect does not return cached gas",
+      "passed": true
+    },
+    {
+      "name": "SDK read exception closes session",
+      "passed": true
+    },
+    {
+      "name": "cleanup idempotent",
+      "passed": true
+    },
+    {
+      "name": "missing DLL install failure caught",
+      "passed": true
+    },
+    {
+      "name": "remove exception still releases ownership",
+      "passed": true
+    },
+    {
+      "name": "real SDK was never installed",
+      "passed": true
+    }
+  ],
+  "limitation": "Pure selector tests + fake SDK facade. No real SDK calls/device test.",
+  "hardware": "{\"policyApplied\":true,\"mozaAutoCreate\":false,\"hardwareComponents\":[],\"nativeSdkModules\":[],\"physicalOutputAvailable\":false}"
+}

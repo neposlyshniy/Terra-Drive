@@ -31,7 +31,7 @@ namespace TerraDrive.Input.Moza.Editor
             Check("pedal inversion and travel", Close(c.Map(Sample(0, 0.2f)).Throttle, 1) && c.Map(Sample(0, 0.8f)).Throttle == 0);
             c = new MozaCalibration(); var hb = new MozaSample(0, 0, 0, 1, true, true, 1, 100);
             Check("optional handbrake disabled by default", !c.Map(hb).Handbrake);
-            c.useHandbrake = true; Check("boolean handbrake when enabled", c.Map(hb).Handbrake);
+            c.useHandbrake = true; Check("legacy handbrake setting cannot restore driver handbrake", !c.Map(hb).Handbrake);
             foreach (float value in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
             {
                 c.steeringSensitivity = value; Check("reject nonfinite setting " + value, !c.Validate(out _));

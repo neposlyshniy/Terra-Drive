@@ -25940,6 +25940,7 @@ GameObject:
   - component: {fileID: 789240180}
   - component: {fileID: 789240182}
   - component: {fileID: 789240181}
+  - component: {fileID: 789240183}
   m_Layer: 0
   m_Name: Buggy motion telemetry - MEMORY ONLY
   m_TagString: Untagged
@@ -26013,6 +26014,25 @@ MonoBehaviour:
       smoothingSeconds: 0.08
       testAbsoluteLimit: 30
   staleAfterSeconds: 0.25
+--- !u!114 &789240183
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 789240179}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a52e6a3e1ba9be4ab61a37f5c1fdd12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Hardware.XDOFTelemetryAdapter
+  source: {fileID: 789240182}
+  hardwareOutputEnabled: 0
+  formatAndUnitsConfirmed: 0
+  profileAndSignsConfirmed: 0
+  dataLossResponseConfirmed: 0
+  confirmedXDofVersion: 
+  confirmedProfile: 
 --- !u!1 &791360757
 GameObject:
   m_ObjectHideFlags: 0
@@ -28092,7 +28112,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 938446980}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4ae7c42b4c53de438e77ae352a7ada4, type: 3}
   m_Name: 

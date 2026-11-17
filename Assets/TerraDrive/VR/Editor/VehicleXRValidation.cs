@@ -37,6 +37,10 @@ namespace TerraDrive.VR.Editor
             mode = Object.FindFirstObjectByType<VehicleXRMode>();
             car = Object.FindFirstObjectByType<BasicCarController>();
             if (mode == null || car == null) throw new InvalidOperationException("Forest Valley XR rig or buggy missing.");
+            // Explicit test setup for the current engine/FNR architecture, not an auto-start game feature.
+            if (car.IgnitionState == MotionCore.Vehicle.Core.EngineState.Off) car.ToggleIgnition();
+            if (!car.TrySelectDirection(MotionCore.Vehicle.Core.DriveDirection.Forward))
+                throw new InvalidOperationException("Stop and release controls before running the XR driving check.");
             previousBackground = Application.runInBackground;
             Application.runInBackground = true;
             previousInputBehavior = InputSystem.settings.backgroundBehavior;
@@ -72,9 +76,12 @@ namespace TerraDrive.VR.Editor
                         mode.SetPreviewPose(new Vector3(0.1f, 0.08f, -0.03f), Quaternion.Euler(12, 37, 3));
                         Delay(0.2); break;
                     case 3:
-                        var expected = mode.seatAnchor.transform.TransformPoint(new Vector3(0.1f, 0.08f, -0.03f));
+                        // The tracking parent includes the existing saved seat-adjustment space.
+                        // Testing against the bare seat anchor would incorrectly reject its offset.
+                        var trackingParent = mode.origin.transform.parent;
+                        var expected = trackingParent.TransformPoint(new Vector3(0.1f, 0.08f, -0.03f));
                         float positionError = Vector3.Distance(expected, mode.xrCamera.transform.position);
-                        float rotationError = Quaternion.Angle(mode.seatAnchor.transform.rotation * Quaternion.Euler(12, 37, 3), mode.xrCamera.transform.rotation);
+                        float rotationError = Quaternion.Angle(trackingParent.rotation * Quaternion.Euler(12, 37, 3), mode.xrCamera.transform.rotation);
                         Check("head preview follows seat exactly once", positionError < 0.001f && rotationError < 0.05f && Camera.main == mode.xrCamera, new { positionError, rotationError, view = Snapshot() });
                         mode.RecenterSeatedView();
                         head = InputSystem.AddDevice<XRHMD>("TerraDrive QA head - temporary, NOT a display");
@@ -88,16 +95,16 @@ namespace TerraDrive.VR.Editor
                         typeof(VehicleXRMode).GetMethod("CalibrateOrigin", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(mode, null);
                         Delay(0.2); break;
                     case 5:
-                        float centeredError = Vector3.Distance(mode.xrCamera.transform.position, mode.seatAnchor.transform.position);
+                        float centeredError = Vector3.Distance(mode.xrCamera.transform.position, mode.origin.transform.parent.position);
                         float headYaw = Mathf.Atan2((RawRotation * Vector3.forward).x, (RawRotation * Vector3.forward).z) * Mathf.Rad2Deg;
                         var expectedRelative = Quaternion.Euler(0, -headYaw, 0) * RawRotation;
-                        float centeredRotationError = Quaternion.Angle(mode.seatAnchor.transform.rotation * expectedRelative, mode.xrCamera.transform.rotation);
+                        float centeredRotationError = Quaternion.Angle(mode.origin.transform.parent.rotation * expectedRelative, mode.xrCamera.transform.rotation);
                         Check("seated calibration cancels initial position/yaw only", centeredError < 0.001f && centeredRotationError < 0.05f, new { centeredError, centeredRotationError });
                         QueueHead(RawHead + new Vector3(0.08f, 0.04f, 0.02f), Quaternion.Euler(9, 52, 6));
                         Delay(0.3); break;
                     case 6:
                         var rawDelta = new Vector3(0.08f, 0.04f, 0.02f);
-                        float deltaError = Vector3.Distance(mode.xrCamera.transform.position - mode.seatAnchor.transform.position, mode.origin.transform.TransformVector(rawDelta));
+                        float deltaError = Vector3.Distance(mode.xrCamera.transform.position - mode.origin.transform.parent.position, mode.origin.transform.TransformVector(rawDelta));
                         Check("head translation retained after calibration", deltaError < 0.001f, new { deltaError });
                         mode.headTracking.enabled = false;
                         InputSystem.RemoveDevice(head); head = null;
@@ -118,7 +125,7 @@ namespace TerraDrive.VR.Editor
                         Check("S through existing VehicleInput brakes", car.CurrentInput.Brake > 0.9f && car.SpeedKph < acceleratedSpeed, new { speed = car.SpeedKph, before = acceleratedSpeed, car.CurrentInput.Brake });
                         Keys(Key.A, Key.Space); Delay(0.25); break;
                     case 11:
-                        Check("A and Space retain steering/handbrake", car.CurrentInput.Steer < -0.9f && car.CurrentInput.Handbrake, new { car.CurrentInput.Steer, car.CurrentInput.Handbrake });
+                        Check("A steers while Space cannot command handbrake", car.CurrentInput.Steer < -0.9f && !car.CurrentInput.Handbrake, new { car.CurrentInput.Steer, car.CurrentInput.Handbrake });
                         Keys(Key.Space); Delay(0.2); break;
                     case 12:
                         Check("single active camera/listener after input checks", CountCameras() == 1 && CountListeners() == 1, Snapshot());
@@ -140,7 +147,7 @@ namespace TerraDrive.VR.Editor
         private static void Delay(double seconds) => next = EditorApplication.timeSinceStartup + seconds;
         private static int CountCameras() { int count = 0; foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) if (c.enabled) count++; return count; }
         private static int CountListeners() { int count = 0; foreach (var l in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) if (l.enabled) count++; return count; }
-        private static object Snapshot() => new { mode = mode.ActiveMode.ToString(), cameras = CountCameras(), listeners = CountListeners(), grounded = car.GroundedWheelCount, seatError = Vector3.Distance(Camera.main.transform.position, mode.seatAnchor.seat.position) };
+        private static object Snapshot() => new { mode = mode.ActiveMode.ToString(), cameras = CountCameras(), listeners = CountListeners(), grounded = car.GroundedWheelCount, distanceToUnadjustedSeat = Vector3.Distance(Camera.main.transform.position, mode.seatAnchor.seat.position) };
         private static void Check(string name, bool passed, object evidence)
         {
             results.Add(new { name, passed, evidence });

@@ -1,0 +1,25 @@
+{
+  "qaReloadAfterPlay": true,
+  "axisEngage": 0.72,
+  "qaBackend": "SoftwareSimulator",
+  "playerBackend": "WindowsSdk",
+  "playerMenu": [
+    5,
+    7,
+    8,
+    6,
+    1,
+    2
+  ],
+  "ignition": 36,
+  "pause": 38,
+  "seatToggle": 0,
+  "physicalLabelsConfirmed": false,
+  "nativeCalls": 0,
+  "devices": [
+    "Keyboard",
+    "Mouse"
+  ],
+  "activeProfile": "Player",
+  "playing": false
+}

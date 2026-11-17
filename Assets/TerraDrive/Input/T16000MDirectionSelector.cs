@@ -1,73 +1,59 @@
+using MotionCore.Vehicle.Controllers;
 using MotionCore.Vehicle.Core;
 using MotionCore.Vehicle.Input;
+using TerraDrive.Hardware;
 using ThrustmasterT16000M;
 using UnityEngine;
-
 namespace TerraDrive.Input
 {
-    [DisallowMultipleComponent]
-    [RequireComponent(typeof(VehicleInput))]
-    [DefaultExecutionOrder(-150)]
-    [AddComponentMenu("Terra Drive/Input/T.16000M Direction Selector")]
-    public sealed class T16000MDirectionSelector : MonoBehaviour
+    public sealed class SequentialDirectionGesture
     {
-        [Tooltip("Button number reported by T.16000M Input Tester. Zero leaves the direction unbound.")]
-        [SerializeField, Range(0, T16000MInput.ButtonCount)] private int forwardButton;
-        [SerializeField, Range(0, T16000MInput.ButtonCount)] private int neutralButton;
-        [SerializeField, Range(0, T16000MInput.ButtonCount)] private int reverseButton;
-
-        private VehicleInput vehicleInput;
-        private bool armed;
-
-        private void OnEnable()
+        public bool Armed {get;private set;}
+        public void Reset()=>Armed=false;
+        public int Sample(float axis,float center,float engage)
         {
-            vehicleInput = GetComponent<VehicleInput>();
-            armed = false;
-            T16000MInput.OnConnected += Disarm;
-            T16000MInput.OnDisconnected += Disarm;
+            if(!float.IsFinite(axis)){Reset();return 0;}
+            if(Mathf.Abs(axis)<=center){Armed=true;return 0;}
+            if(!Armed||Mathf.Abs(axis)<engage)return 0;
+            Armed=false;return axis>0?1:-1;
         }
-
-        private void OnDisable()
+        public static DriveDirection Next(DriveDirection current,int sign)=>(DriveDirection)Mathf.Clamp((int)current+sign,-1,1);
+    }
+    [DisallowMultipleComponent,RequireComponent(typeof(VehicleInput)),DefaultExecutionOrder(-150)]
+    public sealed class T16000MDirectionSelector:MonoBehaviour,IVehicleDirectionGuard
+    {
+        // Old serialized scene data is retained for migration only, never consumed as controls.
+        [SerializeField,HideInInspector] int forwardButton,neutralButton,reverseButton;
+        VehicleInput input;BasicCarController car;
+        readonly SequentialDirectionGesture gesture=new();
+        public float RawAxis=>T16000MInput.LongitudinalRaw;
+        public float Axis=>RawAxis*(SimulatorControls.Current.invertLongitudinal?-1:1);
+        public bool Armed=>gesture.Armed;
+        public bool CanShift => car!=null && SimulatorControls.Current.Valid(out _) && Permitted(car.SpeedKph,car.CurrentInput.Throttle,car.CurrentInput.Brake,SimulatorControls.Current);
+        public string Status {get;private set;}="Centre required";
+        void OnEnable()
         {
-            T16000MInput.OnConnected -= Disarm;
-            T16000MInput.OnDisconnected -= Disarm;
+            input=GetComponent<VehicleInput>();car=GetComponent<BasicCarController>();gesture.Reset();
+            T16000MInput.OnConnected+=Disarm;T16000MInput.OnDisconnected+=Disarm;
         }
-
-        private void OnApplicationFocus(bool focused)
+        void OnDisable(){T16000MInput.OnConnected-=Disarm;T16000MInput.OnDisconnected-=Disarm;Disarm();}
+        void OnApplicationFocus(bool focused){if(!focused)Disarm();}
+        void Disarm(){gesture.Reset();Status="Centre required";}
+        public static bool Permitted(float speed,float throttle,float brake,SimulatorControls s)=>
+            float.IsFinite(speed)&&float.IsFinite(throttle)&&float.IsFinite(brake)&&speed<=s.stoppedKph&&throttle<=s.releasedThrottle&&brake>=s.requiredBrake;
+        void Update()
         {
-            if (!focused) Disarm();
+            if(!T16000MInput.IsConnected||!Application.isFocused||car==null||!input.isActiveAndEnabled||input.ControlsLocked||Time.timeScale<=0)
+            {Disarm();return;}
+            var s=SimulatorControls.Current;
+            if(!s.Valid(out var error)){Disarm();Status=error;return;}
+            int step=gesture.Sample(Axis,s.axisCenter,s.axisEngage);
+            if(step==0)return;
+            // Consume before validating, so a rejected attempt can never become a deferred shift.
+            if(!Permitted(car.SpeedKph,car.CurrentInput.Throttle,car.CurrentInput.Brake,s))
+            {Status="Rejected: stop, release throttle, press service brake; centre to retry";return;}
+            Status=input.TrySelectDirection(SequentialDirectionGesture.Next(car.Direction,step))?
+                "Selected "+car.Direction+"; centre required":"Transmission rejected; centre required";
         }
-
-        private void Disarm() => armed = false;
-
-        private void Update()
-        {
-            if (!T16000MInput.IsConnected || !Application.isFocused ||
-                !vehicleInput.isActiveAndEnabled || vehicleInput.ControlsLocked || Time.timeScale <= 0f ||
-                !BindingsAreDistinct())
-            {
-                Disarm();
-                return;
-            }
-
-            if (!armed)
-            {
-                // A button already held on connection or on leaving the seat menu is not a shift.
-                armed = !T16000MInput.GetButton(forwardButton) && !T16000MInput.GetButton(neutralButton) &&
-                    !T16000MInput.GetButton(reverseButton);
-                return;
-            }
-
-            bool forward = T16000MInput.GetButtonDown(forwardButton);
-            bool reverse = T16000MInput.GetButtonDown(reverseButton);
-            if (T16000MInput.GetButtonDown(neutralButton))
-                vehicleInput.TrySelectDirection(DriveDirection.Neutral);
-            else if (forward != reverse)
-                vehicleInput.TrySelectDirection(forward ? DriveDirection.Forward : DriveDirection.Reverse);
-        }
-
-        private bool BindingsAreDistinct() =>
-            (forwardButton == 0 || (forwardButton != neutralButton && forwardButton != reverseButton)) &&
-            (neutralButton == 0 || neutralButton != reverseButton);
     }
 }

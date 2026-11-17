@@ -1,0 +1,73 @@
+[
+  {
+    "file": "contracts.json",
+    "status": "PASS",
+    "checks": 14
+  },
+  {
+    "file": "current-moza-math.json",
+    "status": "PASS",
+    "checks": 43
+  },
+  {
+    "file": "hardware-contract-checks.json",
+    "status": "PASS",
+    "checks": 27
+  },
+  {
+    "file": "Level01-current-moza-play.json",
+    "status": "PASS",
+    "checks": 16
+  },
+  {
+    "file": "Level01_ForestValley-adapter.json",
+    "status": "PASS"
+  },
+  {
+    "file": "Level01_ForestValley-controls.json",
+    "status": "PASS",
+    "checks": 39
+  },
+  {
+    "file": "Level01_ForestValley-independent-receiver.json",
+    "status": "PASS"
+  },
+  {
+    "file": "Level01_ForestValley-menu-input.json",
+    "status": "PASS",
+    "checks": 8
+  },
+  {
+    "file": "Level02-current-moza-play.json",
+    "status": "PASS",
+    "checks": 16
+  },
+  {
+    "file": "Level02-current-xr.json",
+    "status": "PASS",
+    "checks": 12
+  },
+  {
+    "file": "Level02_MountainPass-adapter.json",
+    "status": "PASS"
+  },
+  {
+    "file": "Level02_MountainPass-controls.json",
+    "status": "PASS",
+    "checks": 39
+  },
+  {
+    "file": "Level02_MountainPass-independent-receiver.json",
+    "status": "PASS"
+  },
+  {
+    "file": "Level02_MountainPass-menu-input.json",
+    "status": "PASS",
+    "checks": 8
+  },
+  {
+    "file": "scene-transitions.json",
+    "status": "PASS",
+    "checks": 4
+  }
+]

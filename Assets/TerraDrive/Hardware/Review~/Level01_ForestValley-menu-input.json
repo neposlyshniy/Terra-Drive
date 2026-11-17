@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "held arrow on reconnect cannot repeat into menu",
+      "passed": true
+    },
+    {
+      "name": "fresh press reaches shared menu actions",
+      "passed": true
+    },
+    {
+      "name": "navigation repeats only after normal hold",
+      "passed": true
+    },
+    {
+      "name": "complete SDK tap emits exactly one submit",
+      "passed": true
+    },
+    {
+      "name": "tap does not replay from cached frame",
+      "passed": true
+    },
+    {
+      "name": "held submit does not auto-repeat",
+      "passed": true
+    },
+    {
+      "name": "reconnect with held submit cannot confirm",
+      "passed": true
+    },
+    {
+      "name": "unrelated held input does not block rearming mapped actions",
+      "passed": true
+    }
+  ],
+  "nativeInstallCalls": 0,
+  "realHardwareTested": false
+}

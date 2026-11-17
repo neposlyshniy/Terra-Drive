@@ -1,0 +1,18 @@
+[
+  {
+    "path": "Assets/CharacterController/Scripts/Controllers/BasicCarController.cs",
+    "unchanged": true
+  },
+  {
+    "path": "Assets/TerraDrive/Game/VehicleMenuStop.cs",
+    "unchanged": true
+  },
+  {
+    "path": "Assets/TerraDrive/Game/GameSave.cs",
+    "unchanged": true
+  },
+  {
+    "path": "Assets/TerraDrive/Motion/Runtime/VehicleMotionTelemetry.cs",
+    "unchanged": true
+  }
+]

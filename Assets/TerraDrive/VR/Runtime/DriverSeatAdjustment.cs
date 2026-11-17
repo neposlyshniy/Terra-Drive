@@ -54,6 +54,7 @@ namespace TerraDrive.VR
                 else if (IsAdjusting)
                 {
                     if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame) SaveAndClose();
+                    else if (keyboard.escapeKey.wasPressedThisFrame) Cancel();
                     else if (keyboard.rKey.wasPressedThisFrame) ResetPosition();
                     else
                     {
@@ -90,7 +91,7 @@ namespace TerraDrive.VR
             if (!vehicleInput.TryLockControls(this)) { Status = "Управление уже заблокировано другой системой."; return false; }
             beforeEdit = Offset; IsAdjusting = true; Error = null;
             for (int i = 0; i < 6; i++) heldAt[i] = 0;
-            Status = "Настройка посадки — автомобиль удерживается штатным ручником";
+            Status = "Настройка посадки — автомобиль автоматически удерживается";
             PositionMenu(); if (menu != null) menu.gameObject.SetActive(true); UpdateText(); return true;
         }
         public bool Move(Vector3 delta)
@@ -149,7 +150,7 @@ namespace TerraDrive.VR
         {
             if (menuText == null) return;
             menuText.text = "ПОСАДКА ВОДИТЕЛЯ\n" + $"Вправо: {Offset.x * 100:F0} см   Вверх: {Offset.y * 100:F0} см   Вперёд: {Offset.z * 100:F0} см\n"
-                + "Стрелки — вперёд / назад / в стороны\nPageUp / PageDown — вверх / вниз\nШаг 1 см; удержание — плавное перемещение\nEnter — сохранить   R — исходная посадка\nF6 — отменить и закрыть\nАвтомобиль удерживается ручником" + (Error == null ? "" : "\n" + Error);
+                + "Стрелки — вперёд / назад / в стороны\nPageUp / PageDown — вверх / вниз\nШаг 1 см; удержание — плавное перемещение\nEnter — сохранить   R — исходная посадка\nF6 — отменить и закрыть\nАвтомобиль автоматически удерживается" + (Error == null ? "" : "\n" + Error);
         }
         private void ShowNotice(string message)
         {

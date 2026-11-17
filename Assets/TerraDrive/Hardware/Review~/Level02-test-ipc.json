@@ -1,0 +1,72 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "real Rigidbody source reaches independent receiver",
+      "passed": true,
+      "state": "Sending",
+      "receiver": "Receiving"
+    },
+    {
+      "name": "Editor Pause invalidates payload and receiver",
+      "passed": true,
+      "state": "Inactive",
+      "receiver": "Inactive"
+    },
+    {
+      "name": "Editor resume recovers",
+      "passed": true,
+      "state": "Sending",
+      "receiver": "Receiving"
+    },
+    {
+      "name": "timeScale zero invalidates payload",
+      "passed": true,
+      "state": "Inactive",
+      "receiver": "Inactive"
+    },
+    {
+      "name": "stalled physics expires using real-time clock",
+      "passed": true,
+      "state": "Inactive",
+      "receiver": "Inactive"
+    },
+    {
+      "name": "stale source re-primes after resume",
+      "passed": true,
+      "state": "Sending",
+      "receiver": "Receiving"
+    },
+    {
+      "name": "explicit source stop invalidates transport",
+      "passed": true,
+      "state": "Inactive",
+      "receiver": "Inactive"
+    },
+    {
+      "name": "source restart restores six finite channels",
+      "passed": true,
+      "state": "Sending",
+      "receiver": "Receiving"
+    },
+    {
+      "name": "explicit transport stop releases sender and receiver observes stop",
+      "passed": true,
+      "state": "Stopped",
+      "receiver": "Receiving"
+    },
+    {
+      "name": "explicit transport restart",
+      "passed": true,
+      "state": "Sending",
+      "receiver": "NotConnected"
+    },
+    {
+      "name": "receiver recovers on a new session",
+      "passed": true,
+      "state": "Sending",
+      "receiver": "Receiving"
+    }
+  ],
+  "hardware": "{\"policyApplied\":true,\"mozaAutoCreate\":false,\"hardwareComponents\":[],\"nativeSdkModules\":[],\"physicalOutputAvailable\":false}"
+}

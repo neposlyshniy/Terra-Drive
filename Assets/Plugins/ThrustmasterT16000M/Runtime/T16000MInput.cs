@@ -116,6 +116,7 @@ namespace ThrustmasterT16000M
 
         /// <summary>Наклон рукоятки влево/вправо, -1..1. Вправо — плюс.</summary>
         public static float StickX { get; private set; }
+        public static float LongitudinalRaw { get; internal set; }
 
         /// <summary>Наклон рукоятки от себя/на себя, -1..1. От себя — плюс.</summary>
         public static float StickY { get; private set; }
@@ -248,7 +249,7 @@ namespace ThrustmasterT16000M
                 }
             }
 
-            StickX = StickY = Twist = Throttle = 0f;
+            StickX = StickY = Twist = Throttle = LongitudinalRaw = 0f;
             Hat = HatDirection.None;
             HatVector = Vector2.zero;
         }

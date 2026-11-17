@@ -1,0 +1,120 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "48 bytes / six doubles / imported name and nominal 20 ms",
+      "passed": true
+    },
+    {
+      "name": "diagnostic factory rejects actual platform map before I/O",
+      "passed": true
+    },
+    {
+      "name": "private map initializes without X-DOF",
+      "passed": true
+    },
+    {
+      "name": "exact channel order and double layout, no TEST header",
+      "passed": true
+    },
+    {
+      "name": "worker continues publishing on isolated channel",
+      "passed": true
+    },
+    {
+      "name": "observed private writer frequency (not hardware)",
+      "observedHz": 49.80636778396628,
+      "nominalHz": 50
+    },
+    {
+      "name": "stop joins worker and preserves imported final-zero packet",
+      "passed": true
+    },
+    {
+      "name": "explicit restart after stop",
+      "passed": true
+    },
+    {
+      "name": "NaN stops publication with a visible error",
+      "passed": true
+    },
+    {
+      "name": "invalid numeric data never reaches private reader",
+      "passed": true
+    },
+    {
+      "name": "map/view initialization error caught on worker, no unhandled exception",
+      "passed": true
+    },
+    {
+      "name": "infinite channel rejected atomically",
+      "passed": true
+    },
+    {
+      "name": "reset restores a finite packet",
+      "passed": true
+    },
+    {
+      "name": "fake SDK starts",
+      "passed": true
+    },
+    {
+      "name": "900-degree range: +450 degrees maps +1",
+      "passed": true
+    },
+    {
+      "name": "900-degree range: -450 degrees maps -1",
+      "passed": true
+    },
+    {
+      "name": "900-degree range: +225 degrees maps half input",
+      "passed": true
+    },
+    {
+      "name": "actual physical center preferred over inconsistent raw axis",
+      "passed": true
+    },
+    {
+      "name": "unavailable angle falls back to finite signed axis",
+      "passed": true
+    },
+    {
+      "name": "hat mode reaches SDK logical D-pad bits",
+      "passed": true
+    },
+    {
+      "name": "complete quick tap retains press event while final held state is false",
+      "passed": true
+    },
+    {
+      "name": "release alone is not interpreted as another press",
+      "passed": true
+    },
+    {
+      "name": "disconnect invalidates axes/buttons and physical range",
+      "passed": true
+    },
+    {
+      "name": "reconnect queries range again",
+      "passed": true
+    },
+    {
+      "name": "optional range read failure retains usable HID fallback",
+      "passed": true
+    },
+    {
+      "name": "two pedals need no clutch device",
+      "passed": true
+    },
+    {
+      "name": "native MOZA SDK never installed",
+      "passed": true
+    }
+  ],
+  "privateChannels": [
+    "TerraDrive_XDOF_AUDIT_f5c0a5b9439a45ac8e7c38e302c5dc5e",
+    "TerraDrive_XDOF_AUDIT_9b84facbb93a4208829f88620968b226"
+  ],
+  "actualXDOFChannelOpened": false,
+  "realHardwareTested": false
+}

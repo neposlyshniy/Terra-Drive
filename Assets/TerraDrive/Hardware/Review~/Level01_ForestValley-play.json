@@ -1,0 +1,108 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "single production car, XR owner, flow and auto-created joystick manager",
+      "passed": true
+    },
+    {
+      "name": "real Rigidbody source and finite memory-only telemetry",
+      "passed": true
+    },
+    {
+      "name": "software joystick identified explicitly",
+      "passed": true
+    },
+    {
+      "name": "keyboard ignition and neutral, stable real RPM",
+      "passed": true
+    },
+    {
+      "name": "synthetic selector chooses F through existing VehicleInput",
+      "passed": true
+    },
+    {
+      "name": "holding button does not repeat GetButtonDown",
+      "passed": true
+    },
+    {
+      "name": "synthetic selector chooses N",
+      "passed": true
+    },
+    {
+      "name": "synthetic selector chooses R",
+      "passed": true
+    },
+    {
+      "name": "menu control lock also blocks joystick direction changes",
+      "passed": true
+    },
+    {
+      "name": "stopping imported manager clears connection and held buttons",
+      "passed": true
+    },
+    {
+      "name": "held button on reconnect does not shift",
+      "passed": true
+    },
+    {
+      "name": "release and new press re-arm selector",
+      "passed": true
+    },
+    {
+      "name": "device removal clears cached state",
+      "passed": true
+    },
+    {
+      "name": "keyboard throttle moves real vehicle with running engine",
+      "passed": true
+    },
+    {
+      "name": "vehicle motion yields real finite acceleration channels",
+      "passed": true
+    },
+    {
+      "name": "ordinary brake still responds",
+      "passed": true
+    },
+    {
+      "name": "Space handbrake remains keyboard-only in MOZA mode",
+      "passed": true
+    },
+    {
+      "name": "20 percent pedal reaches common input with existing calibration",
+      "passed": true
+    },
+    {
+      "name": "50 percent pedal remains analog",
+      "passed": true
+    },
+    {
+      "name": "100 percent pedal reaches full common input",
+      "passed": true
+    },
+    {
+      "name": "existing seated XR preview activates one camera and listener",
+      "passed": true
+    },
+    {
+      "name": "desktop restored without duplicate cameras/listeners",
+      "passed": true
+    },
+    {
+      "name": "native MOZA install count remains zero",
+      "passed": true
+    }
+  ],
+  "finiteTelemetrySamples": 1974,
+  "maxSurge": 8.876635,
+  "acceleratedSpeed": 3.69736147,
+  "realHardwareTested": false,
+  "nativeAudit": {
+    "policyApplied": true,
+    "mozaAutoCreate": false,
+    "hardwareComponents": [],
+    "nativeSdkModules": [],
+    "physicalOutputAvailable": false
+  }
+}

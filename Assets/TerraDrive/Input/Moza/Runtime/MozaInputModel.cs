@@ -12,12 +12,14 @@ namespace TerraDrive.Input.Moza
     public readonly struct MozaButtonFrame
     {
         public readonly ulong Low, High;
+        public readonly ulong PressedLow, PressedHigh;
         public readonly long Sequence;
         public readonly double Timestamp;
         public readonly bool Valid;
-        public MozaButtonFrame(ulong low, ulong high, long sequence, double timestamp, bool valid)
-        { Low = low; High = high; Sequence = sequence; Timestamp = timestamp; Valid = valid; }
+        public MozaButtonFrame(ulong low, ulong high, long sequence, double timestamp, bool valid, ulong pressedLow = 0, ulong pressedHigh = 0)
+        { Low = low; High = high; Sequence = sequence; Timestamp = timestamp; Valid = valid; PressedLow = pressedLow; PressedHigh = pressedHigh; }
         public bool Held(int number) => number > 0 && number < 128 && (number < 64 ? (Low & (1UL << number)) != 0 : (High & (1UL << (number - 64))) != 0);
+        public bool Pressed(int number) => number > 0 && number < 128 && (number < 64 ? (PressedLow & (1UL << number)) != 0 : (PressedHigh & (1UL << (number - 64))) != 0);
         public bool Fresh(double now, double timeout) => Valid && Sequence > 0 && MozaSample.Finite(now) && MozaSample.Finite(Timestamp) && now >= Timestamp && now - Timestamp <= timeout;
     }
     public interface IMozaButtonDevice { MozaButtonFrame Buttons { get; } }
@@ -60,10 +62,11 @@ namespace TerraDrive.Input.Moza
         [Range(0, 0.45f)] public float steeringDeadZone = 0.02f;
         [Range(0.1f, 3)] public float steeringSensitivity = 1;
         public bool invertSteering;
-        public PedalCalibration throttle = new(), brake = new(), handbrake = new();
-        [Tooltip("Enable only after confirming this hardware has a valid handbrake axis/button. CarInput supports a boolean handbrake.")]
-        public bool useHandbrake;
-        [Range(0.05f, 1)] public float handbrakeThreshold = 0.5f;
+        public PedalCalibration throttle = new(), brake = new();
+        [HideInInspector] public PedalCalibration handbrake = new();
+        // Legacy serialized data only. Driver handbrake is always disabled.
+        [HideInInspector] public bool useHandbrake;
+        [HideInInspector, Range(0.05f, 1)] public float handbrakeThreshold = 0.5f;
         [Range(0.05f, 1)] public float staleAfterSeconds = 0.25f;
         public bool Validate(out string error)
         {
@@ -83,7 +86,7 @@ namespace TerraDrive.Input.Moza
             steer = Mathf.Sign(steer) * Mathf.Clamp01((Mathf.Abs(steer) - steeringDeadZone) / (1 - steeringDeadZone));
             steer = Mathf.Clamp(steer * steeringSensitivity, -1, 1) * (invertSteering ? -1 : 1);
             return new CarInput { Steer = steer, Throttle = throttle.Map(raw.Throttle), Brake = brake.Map(raw.Brake),
-                Handbrake = useHandbrake && (raw.HandbrakeButton || handbrake.Map(raw.Handbrake) >= handbrakeThreshold) };
+                Handbrake = false };
         }
     }
 

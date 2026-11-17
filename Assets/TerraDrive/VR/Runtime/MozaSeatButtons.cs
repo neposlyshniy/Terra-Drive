@@ -1,65 +1,81 @@
 using System;
-using System.Collections.Generic;
 using TerraDrive.Input.Moza;
+using TerraDrive.Hardware;
+using TerraDrive.Game;
 using UnityEngine;
-
 namespace TerraDrive.VR
 {
     [Serializable]
     public sealed class SeatButtonBindings
     {
-        [Tooltip("0 = UNASSIGNED. SDK numbers 1..127, confirm on the actual rim; no model defaults.")]
-        public int toggle, forward, backward, left, right, up, down, confirm, reset, cancel;
-        public int[] ToArray() => new[] { toggle, forward, backward, left, right, up, down, confirm, reset, cancel };
+        public int toggle,forward,backward,left,right,up,down,confirm,reset,cancel;
+        public int[] ToArray()=>new[]{toggle,forward,backward,left,right,up,down,confirm,reset,cancel};
     }
-    /// <summary>Consumes existing SDK poll snapshots only. No SDK installation or extra hardware read.</summary>
+    // Reuses the existing SDK snapshot and existing seat API. No second input/device manager.
     [DefaultExecutionOrder(-350)]
-    public sealed class MozaSeatButtons : MonoBehaviour
+    public sealed class MozaSeatButtons:MonoBehaviour
     {
         public MozaDrivingInput source;
         public DriverSeatAdjustment seat;
-        public SeatButtonBindings bindings = new();
-        public string Error { get; private set; }
-        private int[] numbers;
-        private bool dirty = true, wasFresh;
-        private MozaButtonFrame previous;
-        private readonly float[] heldSeconds = new float[10];
-        private static readonly SeatAdjustmentAction[] Actions = { SeatAdjustmentAction.Toggle, SeatAdjustmentAction.Forward, SeatAdjustmentAction.Backward,
-            SeatAdjustmentAction.Left, SeatAdjustmentAction.Right, SeatAdjustmentAction.Up, SeatAdjustmentAction.Down,
-            SeatAdjustmentAction.Confirm, SeatAdjustmentAction.Reset, SeatAdjustmentAction.Cancel };
-        private void OnValidate() => dirty = true;
-        public void Revalidate() => dirty = true;
-        private void OnEnable() { dirty = true; wasFresh = false; }
-        private void Update()
+        [HideInInspector] public SeatButtonBindings bindings=new(); // legacy scene serialization only
+        public string Error {get;private set;}
+        public bool ConsumedSeatInput {get;private set;}
+        MozaButtonFrame previous;
+        bool ready,needsRelease=true;
+        int revision=-1;
+        GameFlow flow;
+        readonly float[] heldSeconds=new float[10];
+        static readonly SeatAdjustmentAction[] actions={SeatAdjustmentAction.Toggle,SeatAdjustmentAction.Forward,SeatAdjustmentAction.Backward,
+            SeatAdjustmentAction.Left,SeatAdjustmentAction.Right,SeatAdjustmentAction.Up,SeatAdjustmentAction.Down,
+            SeatAdjustmentAction.Confirm,SeatAdjustmentAction.Reset,SeatAdjustmentAction.Cancel};
+        void Start()=>flow=FindFirstObjectByType<GameFlow>();
+        public void Revalidate(){needsRelease=true;ready=false;}
+        void OnEnable()=>Revalidate();
+        void OnApplicationFocus(bool focused){if(!focused)Revalidate();}
+        void Update()
         {
-            if (dirty)
+            ConsumedSeatInput=seat!=null&&seat.IsAdjusting;
+            if(SimulatorControls.Capturing || flow!=null&&flow.menuInput.Capturing){Revalidate();return;}
+            var s=SimulatorControls.Current;
+            if(s.Revision!=revision){revision=s.Revision;Revalidate();}
+            if(!s.Valid(out var error)){Error=error;Revalidate();return;}
+            Error=null;
+            if(source==null||seat==null||!Application.isFocused||!source.TryGetButtons(out var frame))
+            {Revalidate();previous=default;return;}
+            if(needsRelease)
             {
-                dirty = false; Error = null; numbers = bindings?.ToArray();
-                var seen = new HashSet<int>();
-                if (numbers == null || Array.Exists(numbers, n => n < 0 || n > 127 || (n != 0 && !seen.Add(n))))
-                    Error = "MOZA seat buttons: use unique numbers 1..127 or 0 (unassigned).";
-                wasFresh = false;
+                foreach(int n in s.AllButtons())if(frame.Held(n)){previous=frame;return;}
+                needsRelease=false;ready=false;
             }
-            if (Error != null || source == null || seat == null || !source.TryGetButtons(out var frame))
-            { wasFresh = false; previous = default; return; }
-            if (!wasFresh) { previous = frame; wasFresh = true; Array.Clear(heldSeconds, 0, heldSeconds.Length); return; } // no synthetic reconnect edge
-            for (int i = 0; i < numbers.Length; i++)
+            if(!ready){previous=frame;ready=true;Array.Clear(heldSeconds,0,10);return;}
+            bool Press(int n)=>frame.Held(n)&&!previous.Held(n)||frame.Sequence!=previous.Sequence&&frame.Pressed(n);
+            bool driving=flow!=null&&flow.State==GameFlow.FlowState.Driving;
+            if(!ConsumedSeatInput&&driving&&source.vehicleInput!=null&&!source.vehicleInput.ControlsLocked)
             {
-                bool held = frame.Held(numbers[i]);
-                bool pressed = held && !previous.Held(numbers[i]);
-                if (pressed) seat.Execute(Actions[i]);
-                if (!held) heldSeconds[i] = 0;
+                if(Press(s.ignition))source.vehicleInput.TryToggleIgnition();
+                if(Press(s.recenter))seat.xrMode.RecenterSeatedView();
+                if(Press(s.pause)){flow.Pause();previous=frame;return;}
+            }
+            else if(!ConsumedSeatInput&&Press(s.pause)&&flow!=null&&!flow.mainMenu)
+            {flow.Handle(MenuAction.Back);previous=frame;return;}
+            var numbers=new[]{s.seatToggle,s.menu[0],s.menu[1],s.menu[2],s.menu[3],s.seatUp,s.seatDown,s.menu[4],s.seatReset,s.menu[5]};
+            for(int i=0;i<numbers.Length;i++)
+            {
+                bool held=frame.Held(numbers[i]),pressed=Press(numbers[i]);
+                if(pressed&&(ConsumedSeatInput||i==0&&driving))
+                {seat.Execute(actions[i]);ConsumedSeatInput|=seat.IsAdjusting;}
+                if(!held)heldSeconds[i]=0;
                 else
                 {
-                    heldSeconds[i] += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-                    if (!pressed && heldSeconds[i] > 0.3f && i >= 1 && i <= 6 && seat.IsAdjusting)
+                    heldSeconds[i]+=Mathf.Min(Time.unscaledDeltaTime,.05f);
+                    if(!pressed&&heldSeconds[i]>.3f&&i>=1&&i<=6&&seat.IsAdjusting)
                     {
-                        Vector3 direction = i == 1 ? Vector3.forward : i == 2 ? Vector3.back : i == 3 ? Vector3.left : i == 4 ? Vector3.right : i == 5 ? Vector3.up : Vector3.down;
-                        seat.Move(direction * (Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 0.08f));
+                        var d=i==1?Vector3.forward:i==2?Vector3.back:i==3?Vector3.left:i==4?Vector3.right:i==5?Vector3.up:Vector3.down;
+                        seat.Move(d*(Mathf.Min(Time.unscaledDeltaTime,.05f)*.08f));
                     }
                 }
             }
-            previous = frame;
+            previous=frame;
         }
     }
 }

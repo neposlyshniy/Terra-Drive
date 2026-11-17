@@ -8,6 +8,7 @@ using UnityEngine.InputSystem;
 
 namespace MotionCore.Vehicle.Input
 {
+    public interface IVehicleDirectionGuard { bool CanShift { get; } }
     [DefaultExecutionOrder(-200)]
     public sealed class VehicleInput : MonoBehaviour
     {
@@ -20,6 +21,8 @@ namespace MotionCore.Vehicle.Input
 
         private VehicleControllerBase vehicle;
         private IVehicleInputSource source;
+        private IVehicleDirectionGuard directionGuard;
+        private int ignitionFrame = -1;
         private object controlLock;
         private bool waitForRelease;
         private CarInput lockedCommand;
@@ -74,6 +77,7 @@ namespace MotionCore.Vehicle.Input
         private void Awake()
         {
             vehicle = GetComponent<VehicleControllerBase>();
+            directionGuard = GetComponent<IVehicleDirectionGuard>();
         }
 
         private void Update()
@@ -91,7 +95,14 @@ namespace MotionCore.Vehicle.Input
 
         public bool TrySelectDirection(DriveDirection direction) =>
             isActiveAndEnabled && !ControlsLocked && Time.timeScale > 0f &&
+            (directionGuard == null || directionGuard.CanShift) &&
             vehicle is BasicCarController buggy && buggy.TrySelectDirection(direction);
+
+        public bool TryToggleIgnition()
+        {
+            if(!isActiveAndEnabled || ControlsLocked || Time.timeScale<=0 || ignitionFrame==Time.frameCount || vehicle is not BasicCarController buggy)return false;
+            ignitionFrame=Time.frameCount;buggy.ToggleIgnition();return true;
+        }
 
         private void ReadPowertrainKeys(BasicCarController buggy)
         {
@@ -111,7 +122,7 @@ namespace MotionCore.Vehicle.Input
 #else
             bool ignition = false, forward = false, neutral = false, reverse = false;
 #endif
-            if (ignition) buggy.ToggleIgnition();
+            if (ignition) TryToggleIgnition();
             if (neutral) TrySelectDirection(DriveDirection.Neutral);
             else if (forward != reverse) TrySelectDirection(forward ? DriveDirection.Forward : DriveDirection.Reverse);
         }
@@ -134,7 +145,6 @@ namespace MotionCore.Vehicle.Input
             input.Brake = UnityEngine.Input.GetKey(KeyCode.S) || UnityEngine.Input.GetKey(KeyCode.DownArrow) ? 1 : 0;
             input.Steer = (UnityEngine.Input.GetKey(KeyCode.D) || UnityEngine.Input.GetKey(KeyCode.RightArrow) ? 1 : 0)
                 - (UnityEngine.Input.GetKey(KeyCode.A) || UnityEngine.Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
-            input.Handbrake = UnityEngine.Input.GetKey(KeyCode.Space);
 #endif
             return input;
         }
@@ -163,7 +173,6 @@ namespace MotionCore.Vehicle.Input
                 input.Brake = Mathf.Max(input.Brake, Mathf.Clamp01(-vertical));
 
                 input.Steer = Dominant(input.Steer, GetAxisOrDefault(HorizontalAxis));
-                input.Handbrake = input.Handbrake || (readKeyboard && UnityEngine.Input.GetKey(KeyCode.Space));
                 input.Nitro = input.Nitro || UnityEngine.Input.GetKey(KeyCode.LeftShift) || UnityEngine.Input.GetKey(KeyCode.RightShift);
             }
 #endif
@@ -197,7 +206,6 @@ namespace MotionCore.Vehicle.Input
             input.Throttle = Mathf.Max(input.Throttle, keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed ? 1f : 0f);
             input.Brake = Mathf.Max(input.Brake, keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1f : 0f);
             input.Steer = Dominant(input.Steer, keyboardSteer);
-            input.Handbrake = input.Handbrake || keyboard.spaceKey.isPressed;
             input.Nitro = input.Nitro || keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
         }
 

@@ -1,0 +1,105 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "plugin axis/sign/unit mapping at nonzero heading",
+      "pass": true
+    },
+    {
+      "name": "wrapped negative pitch/roll and braking sign",
+      "pass": true
+    },
+    {
+      "name": "stationary acceleration zero (no artificial gravity offset)",
+      "pass": true
+    },
+    {
+      "name": "invalid velocity rejected",
+      "pass": true
+    },
+    {
+      "name": "zero timestep rejected",
+      "pass": true
+    },
+    {
+      "name": "invalid quaternion rejected",
+      "pass": true
+    },
+    {
+      "name": "NaN channel 0",
+      "pass": true
+    },
+    {
+      "name": "Infinity channel 0",
+      "pass": true
+    },
+    {
+      "name": "NaN channel 1",
+      "pass": true
+    },
+    {
+      "name": "Infinity channel 1",
+      "pass": true
+    },
+    {
+      "name": "NaN channel 2",
+      "pass": true
+    },
+    {
+      "name": "Infinity channel 2",
+      "pass": true
+    },
+    {
+      "name": "NaN channel 3",
+      "pass": true
+    },
+    {
+      "name": "Infinity channel 3",
+      "pass": true
+    },
+    {
+      "name": "NaN channel 4",
+      "pass": true
+    },
+    {
+      "name": "Infinity channel 4",
+      "pass": true
+    },
+    {
+      "name": "NaN channel 5",
+      "pass": true
+    },
+    {
+      "name": "Infinity channel 5",
+      "pass": true
+    },
+    {
+      "name": "exponential filter step response",
+      "pass": true
+    },
+    {
+      "name": "filter independent of step subdivision",
+      "pass": true
+    },
+    {
+      "name": "test limits applied and reported on all channels",
+      "pass": true
+    },
+    {
+      "name": "symmetric negative test limits",
+      "pass": true
+    },
+    {
+      "name": "invalid settings rejected",
+      "pass": true
+    },
+    {
+      "name": "freshness boundaries",
+      "pass": true
+    },
+    {
+      "name": "empty frame invalid",
+      "pass": true
+    }
+  ]
+}
