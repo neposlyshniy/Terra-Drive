@@ -19,12 +19,17 @@ namespace TerraDrive.Level02.Completion.Editor
         private const string EffectsName = "Ford wheel spray and wakes";
         private const float DepthForRendering = .40f;
         private const float HalfLength = 55.75f;
+        private const float WidthScale = 1.22f;
+        private const float PreviousSurveyHalfWidth = 6.4f;
+        private const float SurveyHalfWidth = 7.65f;
         private static Vector3 origin, roadDirection, downstream;
         private static Terrain terrain;
         private static float waterLevel;
 
-        private static float Width(float u) =>
+        private static float PreviousWidth(float u) =>
             Creek.Half(u) + .47f * (1f - G.Smooth(8, 16, Mathf.Abs(u)));
+
+        private static float Width(float u) => PreviousWidth(u) * WidthScale;
 
         private static Vector2 Coordinates(Vector3 world)
         {
@@ -99,6 +104,132 @@ namespace TerraDrive.Level02.Completion.Editor
             return "Rebaked the single water surface from the current colliders.";
         }
 
+        public static string WidenExisting()
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (EditorApplication.isPlaying || scene.name != "Level02_MountainPass")
+                throw new InvalidOperationException("Open the Mountain Pass scene outside Play Mode.");
+            Prepare();
+            var ford = GameObject.Find(WaterName).GetComponent<RoadPuddle>();
+            if (Mathf.Approximately(ford.surveyRadii.x, SurveyHalfWidth))
+                return "The saved channel already has the widened section.";
+            if (!Mathf.Approximately(ford.surveyRadii.x, PreviousSurveyHalfWidth) ||
+                GameObject.Find(EffectsName) == null)
+                throw new InvalidOperationException("Expected the completed ford with the original depth survey.");
+
+            waterLevel = ford.transform.position.y;
+            var bank = GameObject.Find(BanksName).transform;
+            var stones = bank.GetComponentsInChildren<MeshCollider>()
+                .Where(c => c.name.StartsWith("Creek bank stone ", StringComparison.Ordinal) ||
+                    c.name.StartsWith("Partly submerged rock ", StringComparison.Ordinal))
+                .Select(c => (c.transform, point: c.bounds.center, ground: terrain.SampleHeight(c.bounds.center)))
+                .ToArray();
+            StretchExistingChannel();
+            ShapeCrossing(previousWidthScale: 1f);
+            foreach (var stone in stones)
+            {
+                var q = Coordinates(stone.point);
+                float offset = q.x - Creek.Centre(q.y);
+                var shift = roadDirection * (offset * (WidthScale - 1f));
+                var moved = stone.point + shift;
+                var road = G.Project(moved);
+                if (road.distance < G.HalfWidth(road.station) + 1.05f) continue;
+                shift.y = terrain.SampleHeight(moved) - stone.ground;
+                stone.transform.position += shift;
+            }
+
+            Physics.SyncTransforms();
+            BakeWater(ford, bank);
+            EditorUtility.SetDirty(terrain.terrainData);
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            return "Widened the existing ford and bank profiles by 22% in plan. Water level and drag settings retained.";
+        }
+
+        public static string FitExistingBanks(bool junctionOnly = false)
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (EditorApplication.isPlaying || scene.name != "Level02_MountainPass")
+                throw new InvalidOperationException("Open the Mountain Pass scene outside Play Mode.");
+
+            Prepare();
+            var ford = GameObject.Find(WaterName).GetComponent<RoadPuddle>();
+            if (!Mathf.Approximately(ford.surveyRadii.x, SurveyHalfWidth))
+                throw new InvalidOperationException("Expected the existing widened channel.");
+            waterLevel = ford.transform.position.y;
+
+            int changed = FitShorelineHeight(junctionOnly);
+            Physics.SyncTransforms();
+            BakeWater(ford, GameObject.Find(BanksName).transform, preserveDepthSurvey: true);
+            EditorUtility.SetDirty(terrain.terrainData);
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            return $"Matched the banks and both ends over the existing channel ({changed} terrain samples).";
+        }
+
+        private static int FitShorelineHeight(bool junctionOnly)
+        {
+            var data = terrain.terrainData;
+            var corner = terrain.transform.position;
+            int last = data.heightmapResolution - 1;
+            float step = data.size.x / last;
+            var bounds = new Bounds(origin, Vector3.zero);
+            foreach (float x in new[] { -10f, 10f })
+            foreach (float u in new[] { -59f, 59f })
+                bounds.Encapsulate(World(x, u));
+            int x0 = Mathf.Clamp(Mathf.FloorToInt((bounds.min.x - corner.x) / step), 0, last);
+            int z0 = Mathf.Clamp(Mathf.FloorToInt((bounds.min.z - corner.z) / step), 0, last);
+            int x1 = Mathf.Clamp(Mathf.CeilToInt((bounds.max.x - corner.x) / step), x0, last);
+            int z1 = Mathf.Clamp(Mathf.CeilToInt((bounds.max.z - corner.z) / step), z0, last);
+            var heights = data.GetHeights(x0, z0, x1 - x0 + 1, z1 - z0 + 1);
+            int changed = 0;
+            for (int z = 0; z < heights.GetLength(0); z++)
+            for (int x = 0; x < heights.GetLength(1); x++)
+            {
+                var point = corner + new Vector3((x+x0)*step, 0, (z+z0)*step);
+                var q = Coordinates(point);
+                if (junctionOnly && Mathf.Abs(q.y) > 6.5f) continue;
+                // Positive on land, negative in the channel. Treat both end caps as
+                // shoreline, then let their fill merge back into the existing terrain.
+                float shore = Mathf.Max(-BankMargin(q), Mathf.Abs(q.y) - HalfLength);
+                float blend = G.Smooth(-1.55f, -.42f, shore) * (1f - G.Smooth(.45f, 2.9f, shore));
+                if (blend <= 0f) continue;
+                blend *= OutsideFord(point);
+                if (blend <= 0f) continue;
+                float old = corner.y + heights[z, x] * data.size.y;
+                float profile = waterLevel + Mathf.Clamp(.026f + shore * .27f, -.32f, .19f);
+                float raised = Mathf.Min(profile - (1f - blend) * .66f, old + .56f * blend);
+                if (raised <= old + .001f) continue;
+                heights[z, x] = (raised - corner.y) / data.size.y;
+                changed++;
+            }
+            if (changed > 0)
+            {
+                data.SetHeights(x0, z0, heights);
+                terrain.Flush();
+            }
+            return changed;
+        }
+
+        private static float OutsideFord(Vector3 point)
+        {
+            var road = G.Project(point);
+            // Start the transition under the buried shoulder so a terrain cell
+            // spanning the road edge still supports the water immediately outside it.
+            return G.Smooth(G.HalfWidth(road.station) + .30f, G.HalfWidth(road.station) + .91f,
+                road.distance);
+        }
+
+        private static float BankMargin(Vector2 q)
+        {
+            float centre = Creek.Centre(q.y);
+            float originalCross = (q.x - centre) / WidthScale;
+            float texture = Mathf.PerlinNoise((centre + originalCross) * 1.45f + 12, q.y * .96f + 17) - .5f;
+            return (PreviousWidth(q.y) - Mathf.Abs(originalCross) + texture * .24f) * WidthScale;
+        }
+
         private static void Prepare()
         {
             G.Design();
@@ -121,16 +252,17 @@ namespace TerraDrive.Level02.Completion.Editor
             return material;
         }
 
-        private static float RoadDelta(float station, float side)
+        private static float RoadDelta(float station, float side, float widthScale)
         {
-            float distance = Mathf.Abs(station - G.Ford - .09f * side);
+            float distance = Mathf.Abs(station - G.Ford - .09f * side) / widthScale;
             float basin = -.152f * (1 - G.Smooth(.24f, 2.7f, distance));
             float bank = .154f * Mathf.Exp(-Mathf.Pow((distance - 3.33f) / 1.40f, 2));
-            float taper = 1 - G.Smooth(6.4f, 8.4f, Mathf.Abs(station - G.Ford));
+            float taper = 1 - G.Smooth(6.4f * widthScale, Mathf.Min(8.4f * widthScale, 9.9f),
+                Mathf.Abs(station - G.Ford));
             return (basin + bank) * taper;
         }
 
-        private static int ShapeCrossing()
+        private static int ShapeCrossing(float previousWidthScale = 0f)
         {
             var original = GameObject.Find("Road - continuous collidable ribbon");
             var section = original.GetComponentsInChildren<RoadSurfaceSection>()
@@ -148,18 +280,26 @@ namespace TerraDrive.Level02.Completion.Editor
             for (int i = 0; i < vertices.Length; i++)
             {
                 float station = section.startDistance + i / rowWidth * G.Step;
-                if (Mathf.Abs(station - G.Ford) >= 8.4f) continue;
+                if (Mathf.Abs(station - G.Ford) >= 9.9f) continue;
                 float side = (i % rowWidth / (rowWidth - 1f) * 2f - 1f) * (G.HalfWidth(station) + .8f);
-                vertices[i].y += RoadDelta(station, side);
-                float gradient = (RoadDelta(station + .06f, side) - RoadDelta(station - .06f, side)) / .12f;
-                float crossGradient = (RoadDelta(station, side + .06f) - RoadDelta(station, side - .06f)) / .12f;
+                vertices[i].y += Change(station, side);
+                float gradient = (Change(station + .06f, side) - Change(station - .06f, side)) / .12f;
+                float crossGradient = (Change(station, side + .06f) - Change(station, side - .06f)) / .12f;
                 normals[i] = (normals[i] - G.Forward(station) * gradient - G.Right(station) * crossGradient).normalized;
                 changed++;
             }
             mesh.vertices = vertices;
             mesh.normals = normals;
             mesh.RecalculateBounds();
-            mesh = CompletionRoads.Save(mesh, "Meshes/Ford roadway.asset");
+            if (previousWidthScale > 0f)
+            {
+                var existing = filter.sharedMesh;
+                EditorUtility.CopySerialized(mesh, existing);
+                Object.DestroyImmediate(mesh);
+                mesh = existing;
+                EditorUtility.SetDirty(mesh);
+            }
+            else mesh = CompletionRoads.Save(mesh, "Meshes/Ford roadway.asset");
             filter.sharedMesh = mesh;
             var collider = section.GetComponent<MeshCollider>();
             collider.sharedMesh = null;
@@ -171,10 +311,94 @@ namespace TerraDrive.Level02.Completion.Editor
                 var renderer = stone.GetComponent<Renderer>();
                 if (renderer == null) continue;
                 var p = G.Project(renderer.bounds.center);
-                if (Mathf.Abs(p.station - G.Ford) < 8.4f && p.distance < G.HalfWidth(p.station))
-                    stone.position += Vector3.up * RoadDelta(p.station, p.lateral);
+                if (Mathf.Abs(p.station - G.Ford) < 9.9f && p.distance < G.HalfWidth(p.station))
+                    stone.position += Vector3.up * Change(p.station, p.lateral);
             }
             return changed;
+
+            float Change(float station, float side) => RoadDelta(station, side, WidthScale) -
+                (previousWidthScale > 0f ? RoadDelta(station, side, previousWidthScale) : 0f);
+        }
+
+        private static void StretchExistingChannel()
+        {
+            var data = terrain.terrainData;
+            var terrainOrigin = terrain.transform.position;
+            float mapSize = data.size.x;
+            var bounds = new Bounds(origin, Vector3.zero);
+            foreach (float cross in new[] { -9f, 9f })
+            foreach (float along in new[] { -59f, 59f })
+                bounds.Encapsulate(World(cross, along));
+
+            var forest = GameObject.Find("Conifer forest - instanced LOD groups");
+            var roots = forest.GetComponentsInChildren<LODGroup>().Select(t => t.transform.position)
+                .Where(p => p.x >= bounds.min.x - 2 && p.x <= bounds.max.x + 2 &&
+                    p.z >= bounds.min.z - 2 && p.z <= bounds.max.z + 2).ToArray();
+
+            var heightRegion = GridRegion(data.heightmapResolution);
+            var heights = data.GetHeights(heightRegion.x, heightRegion.y, heightRegion.width, heightRegion.height);
+            float heightStep = mapSize / (data.heightmapResolution - 1);
+            for (int z = 0; z < heightRegion.height; z++)
+            for (int x = 0; x < heightRegion.width; x++)
+            {
+                var p = GridPoint(heightRegion, heightStep, x, z);
+                var road = G.Project(p);
+                float vergeWeight = G.Smooth(G.HalfWidth(road.station) + .4f, G.HalfWidth(road.station) + 1.4f, road.distance);
+                if (vergeWeight == 0f) continue;
+                foreach (var root in roots)
+                    vergeWeight *= G.Smooth(.55f, 1.25f, new Vector2(p.x - root.x, p.z - root.z).magnitude);
+                var source = Unstretch(p, vergeWeight);
+                if (source == p) continue;
+                heights[z, x] = data.GetInterpolatedHeight((source.x - terrainOrigin.x) / mapSize,
+                    (source.z - terrainOrigin.z) / mapSize) / data.size.y;
+            }
+            data.SetHeights(heightRegion.x, heightRegion.y, heights);
+
+            var paintRegion = GridRegion(data.alphamapResolution);
+            var original = data.GetAlphamaps(paintRegion.x, paintRegion.y, paintRegion.width, paintRegion.height);
+            var paint = (float[,,])original.Clone();
+            float paintStep = mapSize / (data.alphamapResolution - 1);
+            for (int z = 0; z < paintRegion.height; z++)
+            for (int x = 0; x < paintRegion.width; x++)
+            {
+                var p = GridPoint(paintRegion, paintStep, x, z);
+                var source = Unstretch(p, 1f);
+                if (source == p) continue;
+                float sx = Mathf.Clamp((source.x - terrainOrigin.x) / paintStep - paintRegion.x, 0, paintRegion.width - 1);
+                float sz = Mathf.Clamp((source.z - terrainOrigin.z) / paintStep - paintRegion.y, 0, paintRegion.height - 1);
+                int x0 = Mathf.Min(Mathf.FloorToInt(sx), paintRegion.width - 2);
+                int z0 = Mathf.Min(Mathf.FloorToInt(sz), paintRegion.height - 2);
+                for (int layer = 0; layer < data.alphamapLayers; layer++)
+                {
+                    float a = Mathf.Lerp(original[z0,x0,layer], original[z0,x0+1,layer], sx - x0);
+                    float b = Mathf.Lerp(original[z0+1,x0,layer], original[z0+1,x0+1,layer], sx - x0);
+                    paint[z,x,layer] = Mathf.Lerp(a, b, sz - z0);
+                }
+            }
+            data.SetAlphamaps(paintRegion.x, paintRegion.y, paint);
+            terrain.Flush();
+
+            Vector3 Unstretch(Vector3 p, float weight)
+            {
+                var q = Coordinates(p);
+                float offset = q.x - Creek.Centre(q.y);
+                float taper = 1f - G.Smooth(HalfLength, 58f, Mathf.Abs(q.y));
+                float shore = 1f - G.Smooth(Width(q.y) + .65f, Width(q.y) + 2.65f, Mathf.Abs(offset));
+                return p - roadDirection * (offset * (1f - 1f / WidthScale) * weight * taper * shore);
+            }
+
+            RectInt GridRegion(int resolution)
+            {
+                float samples = (resolution - 1f) / mapSize;
+                int x0 = Mathf.Clamp(Mathf.FloorToInt((bounds.min.x - terrainOrigin.x) * samples), 0, resolution - 1);
+                int z0 = Mathf.Clamp(Mathf.FloorToInt((bounds.min.z - terrainOrigin.z) * samples), 0, resolution - 1);
+                int x1 = Mathf.Clamp(Mathf.CeilToInt((bounds.max.x - terrainOrigin.x) * samples), x0, resolution - 1);
+                int z1 = Mathf.Clamp(Mathf.CeilToInt((bounds.max.z - terrainOrigin.z) * samples), z0, resolution - 1);
+                return new RectInt(x0, z0, x1 - x0 + 1, z1 - z0 + 1);
+            }
+
+            Vector3 GridPoint(RectInt region, float step, int x, int z) =>
+                terrainOrigin + new Vector3((region.x + x) * step, 0, (region.y + z) * step);
         }
 
         private static void SculptBanks()
@@ -295,12 +519,13 @@ namespace TerraDrive.Level02.Completion.Editor
             return ground;
         }
 
-        private static void BakeWater(RoadPuddle ford, Transform bank)
+        private static void BakeWater(RoadPuddle ford, Transform bank, bool preserveDepthSurvey = false)
         {
-            const int columns = 67, rows = 449;
-            var radii = new Vector2(6.4f, HalfLength);
+            const int columns = 81, rows = 449;
+            var radii = new Vector2(SurveyHalfWidth, HalfLength);
             ford.surveyRadii = radii;
             var grid = new float[columns * rows];
+            var outline = new float[grid.Length];
             var positions = new Vector3[grid.Length];
             var masks = new Color[grid.Length];
             var stones = bank.GetComponentsInChildren<MeshCollider>()
@@ -319,14 +544,18 @@ namespace TerraDrive.Level02.Completion.Editor
                 positions[i] = local;
                 var p = ford.transform.TransformPoint(local);
                 var q = Coordinates(p);
-                float cross = Mathf.Abs(q.x - Creek.Centre(q.y));
-                float margin = Width(q.y) - cross;
-                margin += (Mathf.PerlinNoise(q.x * 1.45f + 12, q.y * .96f + 17) - .5f) * .24f;
+                float margin = BankMargin(q) / WidthScale;
                 float end = (HalfLength - Mathf.Abs(q.y)) * .10f;
                 float nominal = Mathf.Min(margin * .34f, end);
-                if (nominal < -.05f) { grid[i] = nominal; continue; }
-                float depth = Mathf.Min(nominal, waterLevel - Ground(p, true));
+                if (nominal < -.11f) { grid[i] = outline[i] = nominal; continue; }
+                float groundDepth = waterLevel - Ground(p, true);
+                float depth = Mathf.Min(nominal, groundDepth);
                 grid[i] = depth;
+                // Let the render edge tuck into the bank so terrain LOD and triangulation
+                // can't expose a detached rim. The opaque ground still occludes the water.
+                float overlap = nominal < .085f ? OutsideFord(p) * (1f - G.Smooth(.035f, .085f, nominal)) : 0f;
+                outline[i] = Mathf.Min(nominal + .077f * overlap, groundDepth + .12f * overlap);
+                float visibleDepth = Mathf.Min(nominal + .047f * overlap, groundDepth + .022f * overlap);
                 float riffle = 0;
                 if (depth > 0f)
                     foreach (var s in stones)
@@ -336,7 +565,7 @@ namespace TerraDrive.Level02.Completion.Editor
                         riffle = Mathf.Max(riffle, (1 - G.Smooth(.16f,.67f,Mathf.Abs(d.x))) *
                             G.Smooth(-.45f,-.17f,d.y) * (1-G.Smooth(.15f,1.4f,d.y)));
                     }
-                masks[i] = new Color(Mathf.Clamp01(depth / DepthForRendering), riffle, 0, 1);
+                masks[i] = new Color(Mathf.Clamp01(visibleDepth / DepthForRendering), riffle, 0, 1);
             }
 
             var vertices = new List<Vector3>(grid.Length);
@@ -376,7 +605,7 @@ namespace TerraDrive.Level02.Completion.Editor
             EditorUtility.SetDirty(material);
             ford.GetComponent<MeshFilter>().sharedMesh = mesh;
             ford.GetComponent<MeshRenderer>().sharedMaterial = material;
-            ford.SetBakedDepths(columns, rows, radii, grid, .42f);
+            if (!preserveDepthSurvey) ford.SetBakedDepths(columns, rows, radii, grid, .42f);
             EditorUtility.SetDirty(ford);
 
             int Add(Vector3 p, Color mask)
@@ -401,10 +630,10 @@ namespace TerraDrive.Level02.Completion.Editor
                 }
                 void Edge(int from, int to)
                 {
-                    bool inside = grid[from] > .002f, next = grid[to] > .002f;
+                    bool inside = outline[from] > .002f, next = outline[to] > .002f;
                     if (inside != next)
                     {
-                        float f = (grid[from] - .002f) / (grid[from] - grid[to]);
+                        float f = (outline[from] - .002f) / (outline[from] - outline[to]);
                         polygon[count++] = Add(Vector3.Lerp(positions[from],positions[to],f), Color.black);
                     }
                     if (!next) return;
