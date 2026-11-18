@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b42998a6eba12cf4697c0a530636baaa, type: 3}
   m_Name: Deep mud
   m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Environment.RoadSurfaceResponse
-  forwardGrip: 0.64
-  sidewaysGrip: 0.68
-  rollingResistance: 0.12
+  forwardGrip: 0.8
+  sidewaysGrip: 0.87
+  rollingResistance: 0.068
+  mudDragAtTen: 3.8

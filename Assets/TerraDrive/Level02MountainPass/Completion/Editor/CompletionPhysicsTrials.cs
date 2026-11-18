@@ -21,8 +21,12 @@ namespace TerraDrive.Level02.Completion.Editor
         static BasicCarController car;static MozaDrivingInput input;static VehicleMotionTelemetry telemetry;
         static WheelSurfaceResponse provider;static RoadSurfaceSystem originalSystem,system;static RoadWaterResistance originalWater,water;
         static GameObject root;static RoadSurfacePatch patch;static RoadPuddle puddle;static Rigidbody body;
-        static int trial,stage;static double due,began;static float fromZ,startSpeed,maxSpeed,maxSlip,sumSlip;static int samples;static bool background;
-        static readonly string[] names={"Dry dirt acceleration","Wet dirt acceleration","Deep mud acceleration","Water proxy baseline 20kmh","Shallow water 6cm 20kmh","Deeper water 16cm 20kmh","Deeper water 16cm 32kmh"};
+        static int trial,stage;static double due,began;static float fromZ,startSpeed,maxSpeed,maxSlip,sumSlip,peakMud,peakWater,exitSpeed;static int samples;static bool background;
+        static readonly string[] names={"Dry acceleration","Wet acceleration","Deep mud acceleration","Dry coast 35","Deep mud entry 35","Dry coast 15","Ford 6 cm entry 15","Ford 16 cm entry 15","Ford 16 cm entry 35"};
+        static bool DeepMud => trial == 2 || trial == 4;
+        static bool ShallowWater => trial == 6;
+        static bool HasWater => trial >= 6;
+        static float TargetSpeed => trial == 3 || trial == 4 || trial == 8 ? 35f : 15f;
         static readonly List<object> results=new();static readonly List<string> csv=new();public static string Status {get;private set;}="Not run";
         public static string Prepare()
         {
@@ -42,10 +46,11 @@ namespace TerraDrive.Level02.Completion.Editor
             root=new GameObject("TEMP comparison bench - removed after software test");root.SetActive(false);
             var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.name="Identical flat test ground";floor.transform.SetParent(root.transform,false);floor.transform.position=new Vector3(-350,189.5f,-155);floor.transform.localScale=new Vector3(8,1,180);floor.AddComponent<RoadSurfaceSection>();
             system=root.AddComponent<RoadSurfaceSystem>();var area=new GameObject("Comparison surface");area.transform.SetParent(root.transform,false);area.transform.position=new Vector3(-350,190,-150);patch=area.AddComponent<RoadSurfacePatch>();patch.radii=new Vector2(6,110);patch.feather=.1f;
-            var wet=new GameObject("Comparison water - existing puddle model");wet.transform.SetParent(root.transform,false);wet.transform.position=new Vector3(-350,190.16f,-151);puddle=wet.AddComponent<RoadPuddle>();puddle.surveyRadii=new Vector2(3.8f,16);var depths=Enumerable.Repeat(.16f,31*31).ToArray();puddle.SetBakedDepths(31,31,puddle.surveyRadii,depths,.25f);
+            var wet=new GameObject("Comparison water - existing puddle model");wet.transform.SetParent(root.transform,false);wet.transform.position=new Vector3(-350,190.16f,-169);puddle=wet.AddComponent<RoadPuddle>();puddle.surveyRadii=new Vector2(3.8f,5f);
+            puddle.resistanceScale=originalWater.waters.First(w=>w.name.StartsWith("Ford -")).resistanceScale;
             water=root.AddComponent<RoadWaterResistance>();water.body=body;water.waters=new[]{puddle};water.maximumDeceleration=originalWater.maximumDeceleration;water.dragCoefficient=originalWater.dragCoefficient;water.transitionSeconds=originalWater.transitionSeconds;
             root.SetActive(true);provider.surfaces=system;system.CollectPatches();background=Application.runInBackground;Application.runInBackground=true;
-            results.Clear();csv.Clear();csv.Add("trial,seconds,metres,kph,rpm,cvt,throttle,brake,slip,waterDepth,dragNewtons,grounded");trial=0;stage=0;Status="Running controlled physics trials";due=EditorApplication.timeSinceStartup+.6;
+            results.Clear();csv.Clear();csv.Add("trial,seconds,metres,kph,rpm,cvt,throttle,brake,slip,waterDepth,dragNewtons,grounded,mudNewtons");trial=0;stage=0;Status="Running controlled physics trials";due=EditorApplication.timeSinceStartup+.6;
             EditorApplication.update+=Tick;EditorApplication.playModeStateChanged+=OnState;
         }
         static void Tick()
@@ -58,9 +63,14 @@ namespace TerraDrive.Level02.Completion.Editor
                     telemetry.StopPreview();input.simulatedThrottle=input.simulatedSteering=0;input.simulatedBrake=0;
                     // Initial conditions ONLY. Every measured run thereafter uses forces and normal inputs.
                     body.position=new Vector3(-350,190.43f,-228);body.rotation=Quaternion.identity;body.linearVelocity=body.angularVelocity=Vector3.zero;
-                    patch.enabled=trial<3;patch.response=trial==2?AssetDatabase.LoadAssetAtPath<RoadSurfaceResponse>(CompletionSurvey.Folder+"/Surfaces/Deep mud.asset"):null;patch.cover=trial==2?RoadCover.Mud:trial==1?RoadCover.WetDirt:RoadCover.DryDirt;patch.intensity=1;
-                    puddle.enabled=trial>=3;puddle.transform.position=new Vector3(-350,190+(trial==4?.06f:.16f),-151);puddle.SetBakedDepths(31,31,puddle.surveyRadii,Enumerable.Repeat(trial==4?.06f:.16f,31*31).ToArray(),.25f);
-                    system.hydrodynamicWater=trial>=4;water.enabled=trial>=4;system.CollectPatches();Physics.SyncTransforms();stage=1;due=EditorApplication.timeSinceStartup+.7;return;
+                    patch.enabled=trial<3||DeepMud;patch.response=DeepMud?AssetDatabase.LoadAssetAtPath<RoadSurfaceResponse>(CompletionSurvey.Folder+"/Surfaces/Deep mud.asset"):null;patch.cover=DeepMud?RoadCover.Mud:trial==1?RoadCover.WetDirt:RoadCover.DryDirt;patch.intensity=1;
+                    patch.transform.position=new Vector3(-350,190,trial==4?-169:-150);
+                    patch.radii=new Vector2(6,trial==4?5:110);patch.irregularity=0;
+                    float depth=ShallowWater?.06f:.16f;
+                    puddle.enabled=HasWater;puddle.transform.position=new Vector3(-350,190+depth,-169);
+                    var depths=Enumerable.Range(0,31*31).Select(i=>depth*Mathf.Clamp01(Mathf.Min(i/31,30-i/31)/4f)).ToArray();
+                    puddle.SetBakedDepths(31,31,puddle.surveyRadii,depths,.25f);
+                    system.hydrodynamicWater=HasWater;water.enabled=HasWater;system.CollectPatches();Physics.SyncTransforms();stage=1;due=EditorApplication.timeSinceStartup+.7;return;
                 }
                 if(stage==1)
                 {
@@ -71,20 +81,21 @@ namespace TerraDrive.Level02.Completion.Editor
                 {
                     if(car.SpeedKph>.08f){due=EditorApplication.timeSinceStartup+.2;return;}
                     if(!input.vehicleInput.TrySelectDirection(DriveDirection.Forward))throw new Exception("Test shift denied despite settled brake");
-                    input.simulatedBrake=0;input.simulatedThrottle=trial<3?1:.8f;fromZ=body.position.z;began=EditorApplication.timeSinceStartup;maxSpeed=maxSlip=sumSlip=0;samples=0;startSpeed=0;stage=3;
+                    input.simulatedBrake=0;input.simulatedThrottle=trial<3?1:.8f;fromZ=body.position.z;began=EditorApplication.timeSinceStartup;maxSpeed=maxSlip=sumSlip=0;samples=0;startSpeed=peakMud=peakWater=exitSpeed=0;stage=3;
                 }
                 double seconds=EditorApplication.timeSinceStartup-began;float slip=0;foreach(var wheel in car.GetComponentsInChildren<WheelCollider>())if(wheel.GetGroundHit(out var hit))slip=Mathf.Max(slip,Mathf.Abs(hit.forwardSlip));maxSpeed=Mathf.Max(maxSpeed,car.SpeedKph);maxSlip=Mathf.Max(maxSlip,slip);sumSlip+=slip;samples++;
-                if(trial>=3&&body.position.z<-174)
+                if(trial>=3&&stage==3&&body.position.z<-176)
                 {
-                    float target=trial==6?32:20;input.simulatedThrottle=car.SpeedKph<target?.65f:0;input.simulatedBrake=car.SpeedKph>target+1?.12f:0;
-                    if(body.position.z>-177){input.simulatedThrottle=input.simulatedBrake=0;startSpeed=car.SpeedKph;}
+                    input.simulatedThrottle=car.SpeedKph<TargetSpeed?.7f:0;input.simulatedBrake=car.SpeedKph>TargetSpeed+1?.12f:0;
                 }
-                if(trial>=3&&body.position.z>=-174&&stage==3){input.simulatedThrottle=input.simulatedBrake=0;startSpeed=car.SpeedKph;began=EditorApplication.timeSinceStartup;stage=4;seconds=0;}
-                if(samples%5==0)csv.Add(string.Join(",",new object[]{trial,seconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture),(body.position.z-fromZ).ToString("F3",System.Globalization.CultureInfo.InvariantCulture),car.SpeedKph.ToString("F3",System.Globalization.CultureInfo.InvariantCulture),car.EngineRpm.ToString("F0"),car.CvtRatio.ToString("F3",System.Globalization.CultureInfo.InvariantCulture),car.CurrentInput.Throttle,car.CurrentInput.Brake,slip,water.Depth,water.DragNewtons,car.GroundedWheelCount}.Select(v=>Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture))));
-                bool done=trial<3?seconds>=8:stage==4&&seconds>=5;
+                if(trial>=3&&body.position.z>=-176&&stage==3){input.simulatedThrottle=input.simulatedBrake=0;startSpeed=car.SpeedKph;began=EditorApplication.timeSinceStartup;stage=4;seconds=0;maxSlip=sumSlip=0;samples=1;}
+                if(stage==4&&exitSpeed==0f&&body.position.z>=-162f)exitSpeed=car.SpeedKph;
+                peakMud=Mathf.Max(peakMud,provider.MudDragNewtons);peakWater=Mathf.Max(peakWater,water.DragNewtons);
+                if(samples%5==0)csv.Add(string.Join(",",new object[]{trial,seconds,(body.position.z-fromZ),car.SpeedKph,car.EngineRpm,car.CvtRatio,car.CurrentInput.Throttle,car.CurrentInput.Brake,slip,water.Depth,water.DragNewtons,car.GroundedWheelCount,provider.MudDragNewtons}.Select(v=>Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture))));
+                bool done=trial<3?seconds>=8:stage==4&&((body.position.z>=-158&&seconds>=1.8)||seconds>=12);
                 if(!done&&seconds>35)throw new Exception("Trial did not reach observation zone");
                 if(!done){due=EditorApplication.timeSinceStartup+.04;return;}
-                results.Add(new{trial=names[trial],duration=seconds,metres=body.position.z-fromZ,entrySpeed=startSpeed,finalSpeed=car.SpeedKph,maxSpeed,maxSlip,meanSlip=sumSlip/Mathf.Max(1,samples),waterDepth=water.Depth,waterDrag=water.DragNewtons,rpm=car.EngineRpm,cvt=car.CvtRatio});
+                results.Add(new{trial=names[trial],duration=seconds,metres=body.position.z-fromZ,entrySpeed=startSpeed,exitSpeed,finalSpeed=car.SpeedKph,maxSpeed,maxSlip,meanSlip=sumSlip/Mathf.Max(1,samples),peakMud,peakWater,waterDepth=water.Depth,waterDrag=water.DragNewtons,mudDrag=provider.MudDragNewtons,rpm=car.EngineRpm,cvt=car.CvtRatio});
                 File.WriteAllText(CompletionSurvey.Review+"/physics-trials.json",Newtonsoft.Json.JsonConvert.SerializeObject(new{status="RUNNING",results},Newtonsoft.Json.Formatting.Indented));File.WriteAllLines(CompletionSurvey.Review+"/physics-trials.csv",csv);
                 input.simulatedThrottle=0;input.simulatedBrake=.7f;
                 if(++trial==names.Length){Finish("PASS");return;}stage=0;due=EditorApplication.timeSinceStartup+1.2;

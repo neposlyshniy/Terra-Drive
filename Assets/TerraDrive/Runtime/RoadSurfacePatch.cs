@@ -15,6 +15,8 @@ namespace TerraDrive.Environment
         public int seed;
         [Tooltip("Optional local response. Null preserves the original surface model.")]
         public RoadSurfaceResponse response;
+        [Tooltip("Optional road hierarchy. Physics samples this patch only on its colliders.")]
+        public Transform roadRoot;
 
         public float Weight(Vector3 worldPoint)
         {

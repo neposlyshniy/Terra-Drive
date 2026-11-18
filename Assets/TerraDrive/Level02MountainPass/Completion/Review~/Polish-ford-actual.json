@@ -1,0 +1,58 @@
+[
+  {
+    "target": 15,
+    "enabled": false,
+    "entry": 11.7700691,
+    "exit": 6.47538757,
+    "min": 6.265362,
+    "peak": 0,
+    "depth": 0,
+    "grounded": 0,
+    "station": 840.0313,
+    "lateral": 0.346993059,
+    "residual": 0,
+    "seconds": 7.09538841
+  },
+  {
+    "target": 15,
+    "enabled": true,
+    "entry": 12.2549477,
+    "exit": 0.0007460779,
+    "min": 0.000690469169,
+    "peak": 745.2803,
+    "depth": 0.16818279,
+    "grounded": 0,
+    "station": 837.7696,
+    "lateral": 0.110558659,
+    "residual": 0,
+    "seconds": 17.002121
+  },
+  {
+    "target": 35,
+    "enabled": false,
+    "entry": 32.13746,
+    "exit": 27.50836,
+    "min": 27.50836,
+    "peak": 0,
+    "depth": 0,
+    "grounded": 0,
+    "station": 840.095,
+    "lateral": 0.490146577,
+    "residual": 0,
+    "seconds": 2.23132515
+  },
+  {
+    "target": 35,
+    "enabled": true,
+    "entry": 33.4339447,
+    "exit": 13.5124807,
+    "min": 13.5124807,
+    "peak": 3164.84351,
+    "depth": 0.169648111,
+    "grounded": 0,
+    "station": 840.0357,
+    "lateral": -0.00113349792,
+    "residual": 0.000446701044,
+    "seconds": 3.15474319
+  }
+]

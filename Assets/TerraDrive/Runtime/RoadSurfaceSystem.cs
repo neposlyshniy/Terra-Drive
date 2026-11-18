@@ -14,7 +14,9 @@ namespace TerraDrive.Environment
         {
             public float loose, wet, mud, water;
             public float customWeight,customForward,customSideways,customRolling;
+            public float mudDragAtTen;
             public bool hydrodynamicWater;
+            public bool customWheelSpray;
             public RoadCover Dominant => water > .15f ? RoadCover.ShallowWater : mud > .33f ? RoadCover.Mud
                 : wet > .30f ? RoadCover.WetDirt : loose > .45f ? RoadCover.LooseDirt : RoadCover.DryDirt;
 
@@ -44,13 +46,16 @@ namespace TerraDrive.Environment
             puddles = GetComponentsInChildren<RoadPuddle>(true);
         }
 
-        public Sample At(Vector3 position, bool includeWater = true)
+        public Sample At(Vector3 position, bool includeWater = true, Collider ground = null)
         {
             Sample sample = default;sample.hydrodynamicWater=hydrodynamicWater;
             foreach (RoadSurfacePatch patch in patches)
             {
                 if (patch == null || !patch.isActiveAndEnabled) continue;
+                if (patch.roadRoot != null && (ground == null || !ground.transform.IsChildOf(patch.roadRoot))) continue;
                 float weight = patch.Weight(position);
+                if (patch.cover == RoadCover.Mud && patch.response != null)
+                    sample.mudDragAtTen = Mathf.Max(sample.mudDragAtTen, weight * patch.response.mudDragAtTen);
                 if(patch.response!=null && weight>sample.customWeight){sample.customWeight=weight;sample.customForward=patch.response.forwardGrip;sample.customSideways=patch.response.sidewaysGrip;sample.customRolling=patch.response.rollingResistance;}
                 switch (patch.cover)
                 {
@@ -66,6 +71,7 @@ namespace TerraDrive.Environment
                     if (puddle == null || !puddle.isActiveAndEnabled) continue;
                     float depth = puddle.DepthAt(position);
                     sample.water = Mathf.Max(sample.water, Mathf.SmoothStep(0f, 1f, depth / .014f));
+                    if (depth > .006f && puddle.customWheelSpray) sample.customWheelSpray = true;
                 }
             }
             return sample;

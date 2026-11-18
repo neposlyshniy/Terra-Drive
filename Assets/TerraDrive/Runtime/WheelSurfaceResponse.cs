@@ -25,6 +25,7 @@ namespace TerraDrive.Environment
         private Contact[] contacts;
         private Rigidbody body;
         private ParticleSystem dust, mud, water;
+        public float MudDragNewtons { get; private set; }
 
         private void Awake()
         {
@@ -53,7 +54,7 @@ namespace TerraDrive.Environment
         {
             if (hit.collider == null || !hit.collider.TryGetComponent<RoadSurfaceSection>(out _))
                 return SurfaceProperties.Default;
-            var sample = surfaces.At(hit.point);
+            var sample = surfaces.At(hit.point, ground: hit.collider);
             int i = System.Array.IndexOf(wheels, wheel);
             if (i >= 0)
             {
@@ -66,6 +67,7 @@ namespace TerraDrive.Environment
 
         private void FixedUpdate()
         {
+            MudDragNewtons = 0f;
             for (int i = 0; i < contacts.Length; i++)
             {
                 ref Contact contact = ref contacts[i];
@@ -80,12 +82,23 @@ namespace TerraDrive.Environment
                 float motion = Mathf.InverseLerp(.7f, 8f, speed) * effectsIntensity;
                 float slip = Mathf.InverseLerp(.05f, .7f, Mathf.Abs(hit.forwardSlip));
                 var sample = contact.surface;
+                if (sample.mudDragAtTen > 0f && speed > .05f)
+                {
+                    // Displacing wet soil takes more force at speed. Fade at crawl speed so
+                    // the same buggy can still pull away, and weight each contact by wheel load.
+                    float load = Mathf.Clamp(hit.force / (body.mass * Physics.gravity.magnitude), 0f, .42f);
+                    float acceleration = sample.mudDragAtTen * Mathf.Min(1.55f, .18f + .0082f * speed * speed);
+                    float force = body.mass * load * acceleration * Mathf.SmoothStep(0f, 1f, speed / 1.7f)
+                        * (1f - .6f * sample.water);
+                    body.AddForceAtPosition(-velocity / speed * force, hit.point, ForceMode.Force);
+                    MudDragNewtons += force;
+                }
                 float dry = (1f - sample.wet) * (1f - sample.mud) * (1f - sample.water);
                 Emit(dust, ref contact.dust, motion * dry * (3.5f + 3f * sample.loose + 2f * slip),
                     hit, velocity, .42f, .58f, new Color(.54f, .42f, .28f, .29f));
                 Emit(mud, ref contact.mud, motion * sample.mud * (1f - sample.water) * (4f + 9f * slip),
                     hit, velocity, .065f, .39f, new Color(.30f, .22f, .15f, .83f));
-                Emit(water, ref contact.water, motion * sample.water * (13f + 8f * slip),
+                Emit(water, ref contact.water, sample.customWheelSpray ? 0f : motion * sample.water * (13f + 8f * slip),
                     hit, velocity, .077f, .37f, new Color(.57f, .58f, .51f, .56f));
             }
         }

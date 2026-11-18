@@ -174,10 +174,48 @@ namespace TerraDrive.Level02.Completion.Editor
                 int i=z*cols+x;var p=new Vector3((x/(float)(cols-1)*2-1)*puddle.surveyRadii.x,0,(z/(float)(rows-1)*2-1)*puddle.surveyRadii.y);var world=puddle.transform.TransformPoint(p);float ground=CompletionSurvey.Terrain.SampleHeight(world);
                 foreach(var hit in Physics.RaycastAll(world+Vector3.up*4,Vector3.down,12,~0,QueryTriggerInteraction.Ignore))if(hit.collider is TerrainCollider||hit.collider.GetComponent<RoadSurfaceSection>()!=null)ground=Mathf.Max(ground,hit.point.y);
                 float ellipse=(1-Mathf.Pow(p.x/puddle.surveyRadii.x,2)-Mathf.Pow(p.z/puddle.surveyRadii.y,2))*.1f;
-                values[i]=Mathf.Min(puddle.transform.position.y-ground,shape!=null?shape(world):ellipse);vertices[i]=p;uv[i]=new Vector2(world.x,world.z);colors[i]=new Color(1,1,1,Mathf.Clamp01(values[i]/.05f));
+                values[i]=Mathf.Min(puddle.transform.position.y-ground,shape!=null?shape(world):ellipse);vertices[i]=p;uv[i]=new Vector2(world.x,world.z);colors[i]=new Color(1,1,1,Mathf.Clamp01(values[i]/(puddle.desiredDepth>.1f?.22f:.085f)));
             }
-            var tr=new List<int>();for(int z=0;z<rows-1;z++)for(int x=0;x<cols-1;x++){int a=z*cols+x,b=a+cols;Add(a,b,a+1);Add(a+1,b,b+1);void Add(int i,int j,int k){if(values[i]>.001f&&values[j]>.001f&&values[k]>.001f){tr.Add(i);tr.Add(j);tr.Add(k);}}}
-            var mesh=new Mesh{name=puddle.name,vertices=vertices,uv=uv,colors=colors,triangles=tr.ToArray()};mesh.RecalculateNormals();mesh.RecalculateBounds();mesh=Save(mesh,asset);puddle.GetComponent<MeshFilter>().sharedMesh=mesh;puddle.GetComponent<MeshRenderer>().sharedMaterial=mat;puddle.SetBakedDepths(cols,rows,puddle.surveyRadii,values,.25f);
+            var shoreVertices = vertices.ToList();
+            var shoreColors = colors.ToList();
+            var shoreUv = uv.ToList();
+            var triangles = new List<int>();
+            var polygon = new int[4];
+            for (int z = 0; z < rows - 1; z++)
+            for (int x = 0; x < cols - 1; x++)
+            {
+                int a = z * cols + x, b = a + cols;
+                Clip(a, b, a + 1);
+                Clip(a + 1, b, b + 1);
+            }
+            var mesh = new Mesh { name = puddle.name, vertices = shoreVertices.ToArray(),
+                uv = shoreUv.ToArray(), colors = shoreColors.ToArray(), triangles = triangles.ToArray() };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            mesh=Save(mesh,asset);puddle.GetComponent<MeshFilter>().sharedMesh=mesh;puddle.GetComponent<MeshRenderer>().sharedMaterial=mat;puddle.SetBakedDepths(cols,rows,puddle.surveyRadii,values,.25f);
+
+            void Clip(int a, int b, int c)
+            {
+                int count = 0;
+                Edge(c, a); Edge(a, b); Edge(b, c);
+                for (int i = 2; i < count; i++)
+                {
+                    triangles.Add(polygon[0]); triangles.Add(polygon[i - 1]); triangles.Add(polygon[i]);
+                }
+                void Edge(int from, int to)
+                {
+                    bool inside = values[from] > .001f, next = values[to] > .001f;
+                    if (inside != next)
+                    {
+                        float f = (values[from] - .001f) / (values[from] - values[to]);
+                        polygon[count++] = shoreVertices.Count;
+                        shoreVertices.Add(Vector3.Lerp(vertices[from], vertices[to], f));
+                        shoreUv.Add(Vector2.Lerp(uv[from], uv[to], f));
+                        shoreColors.Add(new Color(1, 1, 1, 0));
+                    }
+                    if (next) polygon[count++] = to;
+                }
+            }
         }
     }
 }

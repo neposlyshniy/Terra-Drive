@@ -30,9 +30,10 @@ Material:
     m_Ints: []
     m_Floats:
     - _FlowScale: 0.85
-    - _FlowSpeed: 0.19
-    - _RippleStrength: 0.065
+    - _FlowSpeed: 0.02
+    - _RippleStrength: 0.07
+    - _SkyReflection: 0.09
     m_Colors:
-    - _WaterColor: {r: 0.24, g: 0.23, b: 0.19, a: 0.9}
+    - _WaterColor: {r: 0.32, g: 0.205, b: 0.103, a: 0.97}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

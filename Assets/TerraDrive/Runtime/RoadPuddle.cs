@@ -8,6 +8,10 @@ namespace TerraDrive.Environment
         [Tooltip("Half-size of the survey area. Keep the full basin inside this rectangle.")]
         public Vector2 surveyRadii = new Vector2(.85f, 2.5f);
         [Range(.006f, .28f)] public float desiredDepth = .026f;
+        [Min(0f), Tooltip("Local drag coefficient scale used by RoadWaterResistance.")]
+        public float resistanceScale = 1f;
+        [Tooltip("This water uses a dedicated wheel spray effect.")]
+        public bool customWheelSpray;
         [HideInInspector, SerializeField] private int columns, rows;
         [HideInInspector, SerializeField] private Vector2 bakedRadii;
         [HideInInspector, SerializeField] private byte[] depths;
