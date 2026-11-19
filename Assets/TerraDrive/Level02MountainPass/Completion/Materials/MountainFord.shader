@@ -7,6 +7,10 @@ Shader "Terra Drive/Level02/Mountain Ford"
         _Channel("Deeper channel", Color) = (.095,.17,.135,1)
         _FlowSpeed("Current (metres per second)", Range(0,1.5)) = .62
         _NormalStrength("Ripple strength", Range(0,1)) = .25
+        _StandingWater("Standing water look", Range(0,1)) = 0
+        _ReflectionTint("Reflection tint", Color) = (1,1,1,1)
+        _ReflectionStrength("Reflection amount", Range(0,1)) = 1
+        _WakeTint("Ripple and crest tint", Color) = (.83,.91,.82,1)
     }
     SubShader
     {
@@ -35,6 +39,8 @@ Shader "Terra Drive/Level02/Mountain Ford"
                 half4 _Shallows, _Channel;
                 float _FlowSpeed;
                 half _NormalStrength;
+                half4 _ReflectionTint, _WakeTint;
+                half _ReflectionStrength, _StandingWater;
             CBUFFER_END
             float4 _FordWakes[12];
             float _FordWakeStrength[12];
@@ -112,12 +118,16 @@ Shader "Terra Drive/Level02/Mountain Ford"
                 reflection = lerp(reflection, grey * half3(.92, .96, .86), .8);
                 half3 transmission = lerp(_Shallows.rgb, _Channel.rgb, smoothstep(.11, .8, depth));
                 half3 color = transmission * (SampleSH(normal) + .19h + sun.color * .32h * sun.shadowAttenuation);
-                color = lerp(color, reflection, .09h + fresnel * .57h);
+                half reflectionAmount = lerp(.09h + fresnel * .57h,
+                    (.16h + fresnel * .68h) * _ReflectionStrength, _StandingWater);
+                color = lerp(color, reflection * lerp(half3(1,1,1), _ReflectionTint.rgb, _StandingWater), reflectionAmount);
                 half glint = pow(saturate(dot(normal, SafeNormalize(view + sun.direction))), 96)
                     * lerp(.10h, .40h, sun.shadowAttenuation);
                 color += sun.color * glint + (currentCrests * .037h + riffle * .13h + ripple * .23h)
-                    * half3(.83,.91,.82);
+                    * lerp(half3(.83,.91,.82), _WakeTint.rgb, _StandingWater);
                 half alpha = wet * saturate(lerp(.20h, .82h, depth) + fresnel * .25h + riffle * .16h + ripple * .23h);
+                half standingAlpha = wet * saturate(.42h + depth * .63h + fresnel * .18h + ripple * .15h);
+                alpha = lerp(alpha, standingAlpha, _StandingWater);
                 return half4(MixFog(color, input.fog), alpha);
             }
             ENDHLSL

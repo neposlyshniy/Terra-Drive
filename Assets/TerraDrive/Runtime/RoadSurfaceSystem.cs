@@ -9,6 +9,9 @@ namespace TerraDrive.Environment
         private RoadPuddle[] puddles;
         [Tooltip("Enable only with a RoadWaterResistance component. Removes the old constant water-drag proxy.")]
         public bool hydrodynamicWater;
+        public RoadMudField mudField;
+        public Collider mudFieldGround;
+        public RoadSurfaceResponse mudFieldResponse;
 
         public struct Sample
         {
@@ -49,6 +52,15 @@ namespace TerraDrive.Environment
         public Sample At(Vector3 position, bool includeWater = true, Collider ground = null)
         {
             Sample sample = default;sample.hydrodynamicWater=hydrodynamicWater;
+            if (mudField != null && mudFieldResponse != null && ground != null && ground == mudFieldGround)
+            {
+                float weight = mudField.Weight(position);
+                sample.mud = sample.customWeight = weight;
+                sample.customForward = mudFieldResponse.forwardGrip;
+                sample.customSideways = mudFieldResponse.sidewaysGrip;
+                sample.customRolling = mudFieldResponse.rollingResistance;
+                sample.mudDragAtTen = weight * mudFieldResponse.mudDragAtTen;
+            }
             foreach (RoadSurfacePatch patch in patches)
             {
                 if (patch == null || !patch.isActiveAndEnabled) continue;

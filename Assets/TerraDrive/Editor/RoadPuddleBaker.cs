@@ -114,7 +114,7 @@ namespace TerraDrive.Editor
             return y;
         }
 
-        private static bool Flood(float[] grid, int width, int height, int seed, float level,
+        internal static bool Flood(float[] grid, int width, int height, int seed, float level,
             bool[] wet, int[] queue, out int count)
         {
             Array.Clear(wet, 0, wet.Length);
@@ -138,7 +138,7 @@ namespace TerraDrive.Editor
             return true;
         }
 
-        private static Vector3 Point(int index, int width, int height, Vector2 radii) =>
+        internal static Vector3 Point(int index, int width, int height, Vector2 radii) =>
             new Vector3(Mathf.Lerp(-radii.x, radii.x, (float)(index % width) / (width - 1)), 0f,
                 Mathf.Lerp(-radii.y, radii.y, (float)(index / width) / (height - 1)));
 
