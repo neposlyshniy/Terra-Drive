@@ -248,7 +248,7 @@ namespace TerraDrive.Level03.Editor
             return asset;
         }
 
-        private sealed class MudWaterMesh
+        internal sealed class MudWaterMesh
         {
             private readonly List<Vector3> vertices = new();
             private readonly List<int> indices = new();
