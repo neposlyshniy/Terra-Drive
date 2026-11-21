@@ -43,6 +43,34 @@ Material:
         m_Texture: {fileID: 2800000, guid: b54a5a26745ec57419da3accb29bc55d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _GroundControl:
+        m_Texture: {fileID: 5432634888715831174, guid: 0edf4b98b263b8a4b97e589c74f483a2, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundEarth:
+        m_Texture: {fileID: 2800000, guid: 19df7ac8f8230c14cb6f9689b806f24a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundGrass:
+        m_Texture: {fileID: 2800000, guid: a8e68f21d3b457c408f5f82d83bf5528, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundMud:
+        m_Texture: {fileID: 2800000, guid: c770e0b9a45fd294898a16e1dd7f4147, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundRock:
+        m_Texture: {fileID: 2800000, guid: 93b637f2eb9109444ba64ff133254061, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _JoinCoverage:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _JoinStone:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Plate:
         m_Texture: {fileID: 2800000, guid: 10bfc5029235a5c4cb0b38424d36072e, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -74,6 +102,12 @@ Material:
     - _CoverageRect: {r: -500, g: -500, b: 0.001, a: 0.001}
     - _EarthTint: {r: 0.7, g: 0.67, b: 0.62, a: 1}
     - _GravelTint: {r: 0.36, g: 0.39, b: 0.41, a: 1}
+    - _GroundMudTint: {r: 0.74, g: 0.76, b: 0.74, a: 1}
+    - _GroundRect: {r: -500, g: -500, b: 0.001, a: 0.001}
+    - _GroundScales: {r: 0.2, g: 0.055555556, b: 0.25, a: 0.33333334}
+    - _JoinEarthTint: {r: 0.7, g: 0.67, b: 0.62, a: 1}
+    - _JoinScales: {r: 0.42, g: 1.1, b: 0.55, a: 0.3}
+    - _JoinStoneTint: {r: 0.9, g: 0.92, b: 0.92, a: 1}
     - _PlateTint: {r: 0.85, g: 0.9, b: 0.93, a: 1}
     - _Scales: {r: 0.42, g: 1.1, b: 0.55, a: 0.3}
     - _StoneTint: {r: 0.9, g: 0.92, b: 0.92, a: 1}

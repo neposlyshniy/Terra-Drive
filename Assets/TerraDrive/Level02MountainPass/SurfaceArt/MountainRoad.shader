@@ -15,6 +15,19 @@ Shader "Terra Drive/Level02/Mountain Road"
   _PlateTint("Plate tint",Color)=(.85,.90,.93,1)
   _Scales("Earth/gravel/stone/plate repeats per metre",Vector)=(.42,1.1,.55,.30)
   _NormalStrength("Normal strength",Range(0,2))=.8
+  [HideInInspector] _GroundControl("Terrain layer weights",2D)="white"{}
+  [HideInInspector] _GroundEarth("Terrain earth",2D)="white"{}
+  [HideInInspector] _GroundRock("Terrain rock",2D)="white"{}
+  [HideInInspector] _GroundGrass("Terrain grass",2D)="white"{}
+  [HideInInspector] _GroundMud("Terrain mud",2D)="white"{}
+  [HideInInspector] _GroundRect("Terrain origin and reciprocal size",Vector)=(-500,-500,.001,.001)
+  [HideInInspector] _GroundScales("Terrain layer repeats per metre",Vector)=(.2,.05556,.25,.3333)
+  [HideInInspector] _GroundMudTint("Terrain mud tint",Vector)=(.74,.76,.74,1)
+  [HideInInspector] _JoinStone("Primary road stone at junctions",2D)="white"{}
+  [HideInInspector] _JoinCoverage("Primary road wet coverage at junctions",2D)="black"{}
+  [HideInInspector] _JoinScales("Primary road repeats per metre",Vector)=(.42,1.1,.55,.30)
+  [HideInInspector] _JoinEarthTint("Primary earth tint",Color)=(.70,.67,.62,1)
+  [HideInInspector] _JoinStoneTint("Primary stone tint",Color)=(.90,.92,.92,1)
  }
  SubShader
  {
@@ -37,13 +50,42 @@ Shader "Terra Drive/Level02/Mountain Road"
    TEXTURE2D(_Gravel);TEXTURE2D(_GravelNormal);TEXTURE2D(_Stone);TEXTURE2D(_StoneNormal);
    TEXTURE2D(_Plate);TEXTURE2D(_PlateNormal);TEXTURE2D(_Shoulder);TEXTURE2D(_ShoulderNormal);
    TEXTURE2D(_CoverageMap);SAMPLER(sampler_CoverageMap);
+   TEXTURE2D(_GroundControl);SAMPLER(sampler_GroundControl);
+   TEXTURE2D(_GroundEarth);TEXTURE2D(_GroundRock);TEXTURE2D(_GroundGrass);TEXTURE2D(_GroundMud);
+   TEXTURE2D(_JoinStone);TEXTURE2D(_JoinCoverage);
    CBUFFER_START(UnityPerMaterial)
     half4 _EarthTint,_GravelTint,_StoneTint,_PlateTint;
     float4 _Scales,_CoverageRect;half _NormalStrength;
+    float4 _GroundControl_TexelSize,_GroundRect,_GroundScales,_JoinScales;
+    half4 _GroundMudTint,_JoinEarthTint,_JoinStoneTint;
    CBUFFER_END
-   struct A{float4 positionOS:POSITION;float3 normalOS:NORMAL;half4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID};
-   struct V{float4 positionCS:SV_POSITION;float3 world:TEXCOORD0;half3 normal:TEXCOORD1;float4 shadow:TEXCOORD2;half fog:TEXCOORD3;half4 mix:COLOR;UNITY_VERTEX_OUTPUT_STEREO};
-   V Vert(A a){V o=(V)0;UNITY_SETUP_INSTANCE_ID(a);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);VertexPositionInputs p=GetVertexPositionInputs(a.positionOS.xyz);o.positionCS=p.positionCS;o.world=p.positionWS;o.normal=TransformObjectToWorldNormal(a.normalOS);o.shadow=GetShadowCoord(p);o.fog=ComputeFogFactor(p.positionCS.z);o.mix=a.color;return o;}
+   struct A{float4 positionOS:POSITION;float3 normalOS:NORMAL;half4 color:COLOR;float3 seam:TEXCOORD1;half3 join:TEXCOORD2;UNITY_VERTEX_INPUT_INSTANCE_ID};
+   struct V{float4 positionCS:SV_POSITION;float3 world:TEXCOORD0;half3 normal:TEXCOORD1;float4 shadow:TEXCOORD2;half fog:TEXCOORD3;half2 seam:TEXCOORD4;half3 join:TEXCOORD5;half4 mix:COLOR;UNITY_VERTEX_OUTPUT_STEREO};
+   V Vert(A a)
+   {
+    V o=(V)0;UNITY_SETUP_INSTANCE_ID(a);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+    VertexPositionInputs p=GetVertexPositionInputs(a.positionOS.xyz);
+    o.positionCS=p.positionCS;o.world=p.positionWS;o.normal=TransformObjectToWorldNormal(a.normalOS);
+    o.shadow=GetShadowCoord(p);o.fog=ComputeFogFactor(p.positionCS.z);o.mix=a.color;o.join=a.join;
+    // The original ford uses this material too, with no seam vertex stream.
+    o.seam=abs(a.seam.z-.625)<.001?saturate(a.seam.xy):half2(0,0);
+    return o;
+   }
+
+   half3 AdjacentTerrain(float2 world)
+   {
+    float2 local=world-_GroundRect.xy;
+    float2 controlUV=local*_GroundRect.zw;
+    controlUV=controlUV*(1-_GroundControl_TexelSize.xy)+.5*_GroundControl_TexelSize.xy;
+    half4 w=SAMPLE_TEXTURE2D(_GroundControl,sampler_GroundControl,controlUV);
+    w/=max(.001,dot(w,half4(1,1,1,1)));
+    half3 result=0;
+    if(w.r>.001)result+=w.r*SAMPLE_TEXTURE2D(_GroundEarth,sampler_Earth,local*_GroundScales.x).rgb;
+    if(w.g>.001)result+=w.g*SAMPLE_TEXTURE2D(_GroundRock,sampler_Earth,local*_GroundScales.y).rgb;
+    if(w.b>.001)result+=w.b*SAMPLE_TEXTURE2D(_GroundGrass,sampler_Earth,local*_GroundScales.z).rgb;
+    if(w.a>.001)result+=w.a*SAMPLE_TEXTURE2D(_GroundMud,sampler_Earth,local*_GroundScales.w).rgb*_GroundMudTint.rgb;
+    return result;
+   }
    half4 Frag(V i):SV_Target
    {
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
@@ -58,6 +100,23 @@ Shader "Terra Drive/Level02/Mountain Road"
     if(shoulder>.001){color=lerp(color,SAMPLE_TEXTURE2D(_Shoulder,sampler_Earth,p*.38).rgb*.66,shoulder);nt=lerp(nt,UnpackNormalScale(SAMPLE_TEXTURE2D(_ShoulderNormal,sampler_Earth,p*.38),.65),shoulder);}nt=normalize(nt);
     half3 coverage=SAMPLE_TEXTURE2D(_CoverageMap,sampler_CoverageMap,(p-_CoverageRect.xy)*_CoverageRect.zw).rgb;
     color*=lerp(1,.76,coverage.g);color=lerp(color,color*half3(.62,.51,.39),coverage.b*.65);
+    if(i.seam.y>.001)
+    {
+     half3 j=max(0,i.join);half bare=1-saturate(dot(j,half3(1,1,1)));
+     half3 main=bare*SAMPLE_TEXTURE2D(_GroundEarth,sampler_Earth,p*_JoinScales.x).rgb*_JoinEarthTint.rgb;
+     if(j.r>.001)main+=j.r*SAMPLE_TEXTURE2D(_Gravel,sampler_Earth,p*_JoinScales.y).rgb*_GravelTint.rgb;
+     if(j.g>.001)main+=j.g*SAMPLE_TEXTURE2D(_JoinStone,sampler_Earth,p*_JoinScales.z).rgb*_JoinStoneTint.rgb;
+     if(j.b>.001)main+=j.b*SAMPLE_TEXTURE2D(_Plate,sampler_Earth,p*_JoinScales.w).rgb*_PlateTint.rgb;
+     half3 joinCoverage=SAMPLE_TEXTURE2D(_JoinCoverage,sampler_CoverageMap,(p-_CoverageRect.xy)*_CoverageRect.zw).rgb;
+     main*=lerp(1,.76,joinCoverage.g);main=lerp(main,main*half3(.62,.51,.39),joinCoverage.b*.65);
+     color=lerp(color,main,i.seam.y);
+     nt=normalize(lerp(nt,half3(0,0,1),i.seam.y*.6));
+    }
+    if(i.seam.x>.001)
+    {
+     color=lerp(color,AdjacentTerrain(p),i.seam.x);
+     nt=normalize(lerp(nt,half3(0,0,1),i.seam.x));
+    }
     half3 normal=normalize(i.normal),t=normalize(half3(1,0,0)-normal*normal.x),b=normalize(cross(t,normal));normal=normalize(t*nt.x+b*nt.y+normal*nt.z);
     InputData input=(InputData)0;input.positionWS=i.world;input.normalWS=normal;input.viewDirectionWS=GetWorldSpaceNormalizeViewDir(i.world);
     #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
