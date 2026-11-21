@@ -7,7 +7,7 @@ namespace TerraDrive.Game
     public sealed class GameSaveData
     {
         public int version = 1;
-        public bool[] completed = new bool[3];
+        public bool[] completed = new bool[GameSave.RouteCount];
         public float masterVolume = .85f;
         public float engineVolume = 1f;
         public int controlMode;
@@ -16,6 +16,7 @@ namespace TerraDrive.Game
 
     public sealed class GameSave
     {
+        public const int RouteCount = 3;
         public static string ActiveProfile { get; set; } = "Player";
         public GameSaveData Data { get; private set; }
         private readonly string key;
@@ -26,8 +27,8 @@ namespace TerraDrive.Game
             try { Data = JsonUtility.FromJson<GameSaveData>(PlayerPrefs.GetString(key, "")); }
             catch (ArgumentException) { Data = null; }
             Data ??= new GameSaveData();
-            if (Data.completed == null) Data.completed = new bool[3];
-            Array.Resize(ref Data.completed, 3);
+            if (Data.completed == null) Data.completed = new bool[RouteCount];
+            Array.Resize(ref Data.completed, RouteCount);
             if (Data.menuButtons != null && Data.menuButtons.Length != 6) Data.menuButtons = null;
             Data.masterVolume = FiniteVolume(Data.masterVolume);
             Data.engineVolume = FiniteVolume(Data.engineVolume);
@@ -35,10 +36,20 @@ namespace TerraDrive.Game
         }
 
         private static float FiniteVolume(float value) => float.IsFinite(value) ? Mathf.Clamp01(value) : .85f;
-        public bool Unlocked(int index) => index == 0 || index > 0 && index <= Data.completed.Length && Data.completed[index - 1];
+        public bool IsCompleted(int index) => index >= 0 && index < RouteCount && Data.completed[index];
+        public bool GameCompleted => Array.TrueForAll(Data.completed, completed => completed);
+
+        public bool Unlocked(int index)
+        {
+            if (index < 0 || index >= RouteCount) return false;
+            for (int previous = 0; previous < index; previous++)
+                if (!IsCompleted(previous)) return false;
+            return true;
+        }
+
         public void Complete(int index)
         {
-            if (index < 0 || index >= Data.completed.Length) return;
+            if (!Unlocked(index) || IsCompleted(index)) return;
             Data.completed[index] = true;
             Save();
         }

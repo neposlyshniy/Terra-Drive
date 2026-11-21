@@ -28,8 +28,6 @@ MonoBehaviour:
       \u0438 \u043A\u0430\u043C\u0435\u043D\u0438\u0441\u0442\u044B\u043C\u0438 \u0443\u0447\u0430\u0441\u0442\u043A\u0430\u043C\u0438"
     scenePath: Assets/Scenes/Level02_MountainPass.unity
   - id: route-three
-    title: "\u0422\u0440\u0435\u0442\u0438\u0439 \u043C\u0430\u0440\u0448\u0440\u0443\u0442"
-    description: "\u0421\u043B\u043E\u0436\u043D\u043E\u0435 \u0431\u0435\u0437\u0434\u043E\u0440\u043E\u0436\u044C\u0435
-      \u0432 \u044D\u043A\u0441\u0442\u0440\u0435\u043C\u0430\u043B\u044C\u043D\u044B\u0445
-      \u0443\u0441\u043B\u043E\u0432\u0438\u044F\u0445"
-    scenePath:
+    title: "После дождя"
+    description: "Лесное бездорожье с глубокой грязью, колеями и лужами"
+    scenePath: Assets/Scenes/Level03_AfterRain.unity

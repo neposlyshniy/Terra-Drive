@@ -9,6 +9,8 @@ namespace TerraDrive.Game
         public BasicCarController vehicle;
         public ForestRoute route;
         public GameFlow flow;
+        [Tooltip("Optional point at the far end of a straight stopping area beyond the measured route.")]
+        public Transform stopTarget;
         [Range(.7f, .98f)] public float requiredCoverage = .90f;
         public float Coverage { get; private set; }
         public float Station { get; private set; }
@@ -52,7 +54,7 @@ namespace TerraDrive.Game
             // A long vehicle overlaps a thin trigger before reaching the painted/timber line.
             // Accept completion only when the buggy's reference point has crossed that plane.
             if (Vector3.Dot(body.position - transform.position, transform.forward) < 0f) return false;
-            if (!flow.CompleteLevel(route)) return false;
+            if (!flow.CompleteLevel(route, stopTarget)) return false;
             Completed = true;
             return true;
         }

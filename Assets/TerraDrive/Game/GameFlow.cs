@@ -112,8 +112,8 @@ namespace TerraDrive.Game
                 int index = i;
                 var level = catalog.levels[i];
                 bool unlocked = Store.Unlocked(i);
-                string state = unlocked && !level.HasScene ? "В РАЗРАБОТКЕ" : "";
-                options[i] = Option(level.title, () => ChooseLevel(index), level.description, state);
+                string state = unlocked && !level.HasScene ? "В РАЗРАБОТКЕ" : Store.IsCompleted(i) ? "ПРОЙДЕН" : "";
+                options[i] = Option(level.title, () => ChooseLevel(index), level.description, state, enabled: unlocked);
                 options[i].number = (i + 1).ToString("00");
                 options[i].locked = !unlocked;
             }
@@ -289,9 +289,10 @@ namespace TerraDrive.Game
             State = FlowState.Driving;
             panel.Hide();
         }
-        public bool CompleteLevel(TerraDrive.Environment.ForestRoute runOut = null)
+        public bool CompleteLevel(TerraDrive.Environment.ForestRoute runOut = null, Transform stopTarget = null)
         {
-            if (State != FlowState.Driving || !vehicleStop.Begin(runOut)) return false;
+            if (State != FlowState.Driving || CurrentLevel < 0 || vehicleStop == null || !vehicleStop.Begin(runOut, stopTarget))
+                return false;
             Store.Complete(CurrentLevel);
             State = FlowState.Finishing;
             stopReported = false;
@@ -306,7 +307,8 @@ namespace TerraDrive.Game
             int next = CurrentLevel + 1;
             bool ready = vehicleStop.Stopped;
             bool last = next >= catalog.levels.Length;
-            panel.Show("МАРШРУТ ЗАВЕРШЁН!", "", catalog.levels[CurrentLevel].title, new[]
+            string heading = last && Store.GameCompleted ? "ИГРА ПРОЙДЕНА!" : "МАРШРУТ ЗАВЕРШЁН!";
+            panel.Show(heading, "", catalog.levels[CurrentLevel].title, new[]
             {
                 Option(last ? "ВЫБОР МАРШРУТА" : "СЛЕДУЮЩИЙ МАРШРУТ",
                     () => { if (last) ShowLevels(); else ChooseLevel(next); }, enabled: ready, icon: MenuIcon.Arrow),

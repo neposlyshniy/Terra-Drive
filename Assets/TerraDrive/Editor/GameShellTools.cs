@@ -6,7 +6,9 @@ namespace TerraDrive.Editor
 {
     public static class GameShellTools
     {
-        [MenuItem("Tools/Terra Drive/Game/Reset player progression")]
+        private const string ResetProgressMenu = "Tools/Terra Drive/Game/Reset player progression";
+
+        [MenuItem(ResetProgressMenu)]
         private static void ResetProgress()
         {
             if (!EditorUtility.DisplayDialog("Сброс прохождения Terra Drive",
@@ -14,6 +16,9 @@ namespace TerraDrive.Editor
             new GameSave("Player").ResetProgress();
             Debug.Log("Terra Drive: player progression reset.");
         }
+
+        [MenuItem(ResetProgressMenu, true)]
+        private static bool CanResetProgress() => !EditorApplication.isPlayingOrWillChangePlaymode;
     }
 
     [CustomEditor(typeof(MenuButtonBindings))]

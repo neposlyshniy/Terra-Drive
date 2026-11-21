@@ -22,18 +22,20 @@ namespace TerraDrive.Game
         public bool Stopped { get; private set; }
         private float brake, steer, settled;
         private ForestRoute runOut;
+        private Transform stopTarget;
         private Rigidbody body;
         private void Awake()
         {
             if (vehicle != null) body = vehicle.GetComponent<Rigidbody>();
         }
 
-        public bool Begin(ForestRoute finishRunOut = null)
+        public bool Begin(ForestRoute finishRunOut = null, Transform finishStopTarget = null)
         {
             if (Active) return true;
             steer = vehicle.CurrentInput.Steer;
             if (!input.TryLockControls(this, new CarInput { Steer = steer })) return false;
             runOut = finishRunOut;
+            stopTarget = finishStopTarget;
             brake = settled = 0f;
             Stopped = false;
             Active = true;
@@ -73,8 +75,18 @@ namespace TerraDrive.Game
             {
                 // Only after accepted completion: follow the existing road while braking.
                 float station = runOut.distances[runOut.NearestIndex(body.position)];
-                Vector3 aim = runOut.PointAt(Mathf.Min(runOut.Length, station + 4f + speed * .13f)) - body.position;
                 Vector3 forward = Vector3.ProjectOnPlane(vehicle.transform.forward, Vector3.up);
+                Vector3 destination = runOut.PointAt(station + 4f + speed * .13f);
+                if (stopTarget != null)
+                {
+                    // Look through the existing stopping area without turning back towards the route end.
+                    Vector3 direction = Vector3.ProjectOnPlane(stopTarget.position - runOut.PointAt(runOut.Length), Vector3.up).normalized;
+                    if (Vector3.Dot(stopTarget.position - body.position, direction) > .5f)
+                        destination = stopTarget.position;
+                    else
+                        destination = body.position + direction;
+                }
+                Vector3 aim = destination - body.position;
                 aim.y = 0f;
                 float requested = Mathf.Clamp(Vector3.SignedAngle(forward, aim, Vector3.up) / 28f, -.7f, .7f);
                 steer = Mathf.MoveTowards(steer, requested, Time.fixedDeltaTime * 1.8f);
