@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using MotionCore.Vehicle.Controllers;
 using TerraDrive.Environment;
+using TerraDrive.Level02.Completion;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -119,8 +120,13 @@ namespace TerraDrive.Editor
             if (route == null || roads.Length == 0) throw new InvalidOperationException("Road geometry is missing.");
             Physics.SyncTransforms();
             var reports = new System.Collections.Generic.List<string>();
-            foreach (var puddle in system.GetComponentsInChildren<RoadPuddle>())
-                reports.Add(RoadPuddleBaker.Bake(puddle, Root));
+            var sharedWater = system.gameObject.scene.name == "Level01_ForestValley"
+                ? system.GetComponentInChildren<MountainFordEffects>() : null;
+            if (sharedWater != null)
+                reports.AddRange(ForestWetRoads.RebakeWater(system, sharedWater));
+            else
+                foreach (var puddle in system.GetComponentsInChildren<RoadPuddle>())
+                    reports.Add(RoadPuddleBaker.Bake(puddle, Root));
             BakeCoverage(system, route, roads);
             system.CollectPatches();
             EditorSceneManager.MarkSceneDirty(system.gameObject.scene);
@@ -313,7 +319,7 @@ namespace TerraDrive.Editor
     {
         public override void OnInspectorGUI()
         {
-            EditorGUILayout.HelpBox("Move patches and puddles with the Transform tool. Rebuild updates road shading and refits all horizontal water surfaces to the original road.", MessageType.Info);
+            EditorGUILayout.HelpBox("Move patches or place a puddle over an existing depression. Rebuild updates road shading and refits the water to the current road colliders.", MessageType.Info);
             using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
                 if (GUILayout.Button("Rebuild road coverage and puddles"))
                     Debug.Log(ForestSurfaceAuthoring.Rebuild((RoadSurfaceSystem)target), target);
