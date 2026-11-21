@@ -47,7 +47,8 @@ namespace TerraDrive.Level02.Completion.Editor
             wheels = car.GetComponentsInChildren<WheelCollider>();
             hull = car.GetComponentsInChildren<BoxCollider>().First(c => !c.isTrigger && c.attachedRigidbody == body);
             input = Object.FindFirstObjectByType<MozaDrivingInput>();
-            effects = Object.FindFirstObjectByType<MountainFordEffects>();
+            effects = Object.FindObjectsByType<MountainFordEffects>(FindObjectsSortMode.None)
+                .Single(candidate => candidate.creek != null);
             water = Object.FindFirstObjectByType<RoadWaterResistance>();
             var flow = Object.FindFirstObjectByType<GameFlow>();
             flow.ReloadProfile(CompletionPhysicsTrials.Profile);

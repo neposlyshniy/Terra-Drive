@@ -95,7 +95,8 @@ namespace TerraDrive.Level02.Completion.Editor
             var ford = GameObject.Find(WaterName).GetComponent<RoadPuddle>();
             waterLevel = ford.transform.position.y;
             BakeWater(ford, GameObject.Find(BanksName).transform);
-            var effects = Object.FindFirstObjectByType<MountainFordEffects>();
+            var effects = Object.FindObjectsByType<MountainFordEffects>(FindObjectsSortMode.None)
+                .FirstOrDefault(candidate => candidate.creek == ford);
             if (effects != null) effects.dropletMaterial = SprayMaterial();
             AssetDatabase.SaveAssets();
             var scene = ford.gameObject.scene;
