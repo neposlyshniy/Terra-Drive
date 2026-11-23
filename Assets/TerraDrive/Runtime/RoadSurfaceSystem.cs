@@ -78,15 +78,26 @@ namespace TerraDrive.Environment
             }
             if (includeWater)
             {
-                foreach (RoadPuddle puddle in puddles)
-                {
-                    if (puddle == null || !puddle.isActiveAndEnabled) continue;
-                    float depth = puddle.DepthAt(position);
-                    sample.water = Mathf.Max(sample.water, Mathf.SmoothStep(0f, 1f, depth / .014f));
-                    if (depth > .006f && puddle.customWheelSpray) sample.customWheelSpray = true;
-                }
+                float depth = SampleWaterDepth(position, out sample.customWheelSpray);
+                sample.water = Mathf.SmoothStep(0f, 1f, depth / .014f);
             }
             return sample;
+        }
+
+        public float WaterDepthAt(Vector3 position) => SampleWaterDepth(position, out _);
+
+        private float SampleWaterDepth(Vector3 position, out bool customSpray)
+        {
+            customSpray = false;
+            float maximum = 0f;
+            foreach (RoadPuddle puddle in puddles)
+            {
+                if (puddle == null || !puddle.isActiveAndEnabled) continue;
+                float depth = puddle.DepthAt(position);
+                maximum = Mathf.Max(maximum, depth);
+                if (depth > .006f && puddle.customWheelSpray) customSpray = true;
+            }
+            return maximum;
         }
     }
 }

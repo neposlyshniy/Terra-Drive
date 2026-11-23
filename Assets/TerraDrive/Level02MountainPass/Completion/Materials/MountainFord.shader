@@ -11,6 +11,7 @@ Shader "Terra Drive/Level02/Mountain Ford"
         _ReflectionTint("Reflection tint", Color) = (1,1,1,1)
         _ReflectionStrength("Reflection amount", Range(0,1)) = 1
         _WakeTint("Ripple and crest tint", Color) = (.83,.91,.82,1)
+        [HideInInspector] _RainImpactStrength("Local rain impacts", Range(0,1)) = 0
     }
     SubShader
     {
@@ -41,6 +42,7 @@ Shader "Terra Drive/Level02/Mountain Ford"
                 half _NormalStrength;
                 half4 _ReflectionTint, _WakeTint;
                 half _ReflectionStrength, _StandingWater;
+                half _RainImpactStrength;
             CBUFFER_END
             float4 _FordWakes[12];
             float _FordWakeStrength[12];
@@ -79,6 +81,26 @@ Shader "Terra Drive/Level02/Mountain Ford"
                 return output;
             }
 
+            half2 RainImpacts(float3 positionWS)
+            {
+                float2 uv = positionWS.xz * 3.6;
+                uv.x += frac(floor(uv.y) * .5);
+                float2 cell = floor(uv);
+                float3 random = frac(cell.xyx * float3(.1031, .11369, .13787));
+                random += dot(random, random.yzx + 19.19);
+                random = frac((random.xxy + random.yzz) * random.zyx);
+                float age = saturate(frac(_Time.y * (.80 + .64 * random.z) + random.y) / .68);
+                float2 offset = frac(uv) - lerp(.23, .77, random.xy);
+                float radius = length(offset);
+                float wave = radius - (.022 + lerp(.11, .19, random.z) * age);
+                float aa = min(.024, max(.004, fwidth(radius)));
+                float crest = 1.0 - smoothstep(.006, .009 + aa, abs(wave));
+                float fade = (1 - age) * smoothstep(0, .09, age);
+                float facing = saturate(.52 + .48 * dot(offset / max(radius, .001), float2(.86, .51)));
+                float impact = (1.0 - smoothstep(.022, .070, radius)) * (1 - smoothstep(0, .13, age));
+                return half2(crest * fade * facing, impact) * step(.15, random.x);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -101,10 +123,19 @@ Shader "Terra Drive/Level02/Mountain Ford"
                         ripple += _FordWakeStrength[i] * (1 - smoothstep(.025, .135 + .06 * wake.w, distanceToWave));
                     }
                 }
+                half2 rain = 0;
+                if (_RainImpactStrength > .001)
+                {
+                    float distanceToViewer = distance(_WorldSpaceCameraPos, input.positionWS);
+                    if (distanceToViewer < 19)
+                        rain = RainImpacts(input.positionWS) * _RainImpactStrength
+                            * (1 - smoothstep(9, 19, distanceToViewer));
+                }
                 half currentCrests = smoothstep(.57h,.94h,.42h + 2.1h * a.x - 1.4h * b.y);
                 half phase = .5h + .5h * sin(input.channelUV.y * 15.4 + b.x * 12 - _Time.y * 7);
                 half riffle = saturate(rockWake * phase * (.26h + currentCrests * .74h));
-                half3 normalOS = normalize(half3(a.x + b.x + ripple * .28, 1, a.y + b.y + riffle * .28));
+                half3 normalOS = normalize(half3(a.x + b.x + ripple * .28 + rain.x * .13, 1,
+                    a.y + b.y + riffle * .28 - rain.x * .10));
                 half3 normal = TransformObjectToWorldNormal(normalOS);
                 half3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 half fresnel = pow(1 - saturate(dot(normal, view)), 3.7);
@@ -125,8 +156,10 @@ Shader "Terra Drive/Level02/Mountain Ford"
                     * lerp(.10h, .40h, sun.shadowAttenuation);
                 color += sun.color * glint + (currentCrests * .037h + riffle * .13h + ripple * .23h)
                     * lerp(half3(.83,.91,.82), _WakeTint.rgb, _StandingWater);
-                half alpha = wet * saturate(lerp(.20h, .82h, depth) + fresnel * .25h + riffle * .16h + ripple * .23h);
-                half standingAlpha = wet * saturate(.42h + depth * .63h + fresnel * .18h + ripple * .15h);
+                color += (rain.x * .035h + rain.y * .075h) * _WakeTint.rgb;
+                half alpha = wet * saturate(lerp(.20h, .82h, depth) + fresnel * .25h + riffle * .16h + ripple * .23h
+                    + rain.x * .065h);
+                half standingAlpha = wet * saturate(.42h + depth * .63h + fresnel * .18h + ripple * .15h + rain.x * .065h);
                 alpha = lerp(alpha, standingAlpha, _StandingWater);
                 return half4(MixFog(color, input.fog), alpha);
             }

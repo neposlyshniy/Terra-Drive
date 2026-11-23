@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace TerraDrive.Level02.Completion.Editor
 {
-    public static class MountainFordBake
+    public static partial class MountainFordBake
     {
         private static readonly RaycastHit[] Hits = new RaycastHit[32];
         private const string WaterName = "Ford - existing shallow-water provider";
@@ -97,7 +97,8 @@ namespace TerraDrive.Level02.Completion.Editor
             BakeWater(ford, GameObject.Find(BanksName).transform);
             var effects = Object.FindObjectsByType<MountainFordEffects>(FindObjectsSortMode.None)
                 .FirstOrDefault(candidate => candidate.creek == ford);
-            if (effects != null) effects.dropletMaterial = SprayMaterial();
+            if (effects != null && ford.surveyRadii.x < ExpandedSurveyHalfWidth)
+                effects.dropletMaterial = SprayMaterial();
             AssetDatabase.SaveAssets();
             var scene = ford.gameObject.scene;
             EditorSceneManager.MarkSceneDirty(scene);
@@ -522,13 +523,21 @@ namespace TerraDrive.Level02.Completion.Editor
 
         private static void BakeWater(RoadPuddle ford, Transform bank, bool preserveDepthSurvey = false)
         {
-            const int columns = 81, rows = 449;
-            var radii = new Vector2(SurveyHalfWidth, HalfLength);
+            bool expanded = ford.surveyRadii.x >= ExpandedSurveyHalfWidth;
+            int columns = expanded ? 145 : 81, rows = expanded ? 473 : 449;
+            var radii = expanded ? new Vector2(ExpandedSurveyHalfWidth, ExpandedSurveyHalfLength)
+                : new Vector2(SurveyHalfWidth, HalfLength);
             ford.surveyRadii = radii;
             var grid = new float[columns * rows];
             var outline = new float[grid.Length];
             var positions = new Vector3[grid.Length];
             var masks = new Color[grid.Length];
+            var terrainCollider = terrain.GetComponent<TerrainCollider>();
+            var crossing = expanded
+                ? GameObject.Find("Road - continuous collidable ribbon").GetComponentsInChildren<RoadSurfaceSection>()
+                    .Where(s => s.startDistance < G.Ford + 22f && s.endDistance > G.Ford - 22f)
+                    .Select(s => s.GetComponent<MeshCollider>()).Where(c => c != null).ToArray()
+                : Array.Empty<MeshCollider>();
             var stones = bank.GetComponentsInChildren<MeshCollider>()
                 .Where(c => c.name.Contains("stone") || c.name.Contains("rock"))
                 .Select(c => Coordinates(c.bounds.center)).ToList();
@@ -545,17 +554,20 @@ namespace TerraDrive.Level02.Completion.Editor
                 positions[i] = local;
                 var p = ford.transform.TransformPoint(local);
                 var q = Coordinates(p);
-                float margin = BankMargin(q) / WidthScale;
-                float end = (HalfLength - Mathf.Abs(q.y)) * .10f;
-                float nominal = Mathf.Min(margin * .34f, end);
+                // The expanded domain extends into the dry rim. Actual collider height
+                // sets the shoreline while this limit prevents water escaping the channel.
+                float nominal = expanded ? (1.45f - ExpandedShore(q)) * .26f
+                    : Mathf.Min(BankMargin(q) / WidthScale * .34f, (HalfLength - Mathf.Abs(q.y)) * .10f);
                 if (nominal < -.11f) { grid[i] = outline[i] = nominal; continue; }
-                float groundDepth = waterLevel - Ground(p, true);
+                float groundDepth = waterLevel - (expanded ? FordBed(p) : Ground(p, true));
                 float depth = Mathf.Min(nominal, groundDepth);
                 grid[i] = depth;
                 // Let the render edge tuck into the bank so terrain LOD and triangulation
                 // can't expose a detached rim. The opaque ground still occludes the water.
-                float overlap = nominal < .085f ? OutsideFord(p) * (1f - G.Smooth(.035f, .085f, nominal)) : 0f;
-                outline[i] = Mathf.Min(nominal + .077f * overlap, groundDepth + .12f * overlap);
+                float overlap = !expanded && nominal < .085f ? OutsideFord(p) * (1f - G.Smooth(.035f, .085f, nominal)) : 0f;
+                // End the expanded mesh beneath the sculpted dry rim. Terrain depth
+                // occludes the sheet at the true shoreline, including sub-grid cobbles.
+                outline[i] = expanded ? nominal : Mathf.Min(nominal + .077f * overlap, groundDepth + .12f * overlap);
                 float visibleDepth = Mathf.Min(nominal + .047f * overlap, groundDepth + .022f * overlap);
                 float riffle = 0;
                 if (depth > 0f)
@@ -583,6 +595,7 @@ namespace TerraDrive.Level02.Completion.Editor
                 Clip(a+1,b,b+1);
             }
             var mesh = new Mesh { name = "Mountain creek · continuous clipped water" };
+            if (vertices.Count > ushort.MaxValue) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetUVs(0, uv);
@@ -598,16 +611,30 @@ namespace TerraDrive.Level02.Completion.Editor
                 EditorUtility.SetDirty(mesh);
             }
             else mesh = CompletionRoads.Save(mesh, meshFile);
-            var material = CompletionRoads.Save(new Material(Shader.Find("Terra Drive/Level02/Mountain Ford"))
-                { name = "Moving mountain ford" }, "Materials/Moving mountain ford.mat");
-            var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(
-                "Assets/Phantom Studios/AURW/Resources/Textures/WaterSmooth.png");
-            material.SetTexture("_FlowNormal", normal);
-            EditorUtility.SetDirty(material);
+            var renderer = ford.GetComponent<MeshRenderer>();
+            if (renderer.sharedMaterial == null || !expanded)
+            {
+                var material = CompletionRoads.Save(new Material(Shader.Find("Terra Drive/Level02/Mountain Ford"))
+                    { name = "Moving mountain ford" }, "Materials/Moving mountain ford.mat");
+                var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                    "Assets/Phantom Studios/AURW/Resources/Textures/WaterSmooth.png");
+                material.SetTexture("_FlowNormal", normal);
+                EditorUtility.SetDirty(material);
+                renderer.sharedMaterial = material;
+            }
             ford.GetComponent<MeshFilter>().sharedMesh = mesh;
-            ford.GetComponent<MeshRenderer>().sharedMaterial = material;
             if (!preserveDepthSurvey) ford.SetBakedDepths(columns, rows, radii, grid, .42f);
             EditorUtility.SetDirty(ford);
+
+            float FordBed(Vector3 point)
+            {
+                var ray = new Ray(point + Vector3.up * 8f, Vector3.down);
+                float ground = terrainCollider.Raycast(ray, out var terrainHit, 18f)
+                    ? terrainHit.point.y : terrain.SampleHeight(point) + terrain.transform.position.y;
+                foreach (var road in crossing)
+                    if (road.Raycast(ray, out var roadHit, 18f)) ground = Mathf.Max(ground, roadHit.point.y);
+                return ground;
+            }
 
             int Add(Vector3 p, Color mask)
             {

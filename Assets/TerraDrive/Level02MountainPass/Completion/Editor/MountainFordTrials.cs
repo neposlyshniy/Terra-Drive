@@ -15,8 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace TerraDrive.Level02.Completion.Editor
 {
-    /// <summary>Short offline crossings of the actual ford. Motion commands are simulated,
-    /// with a single initial speed for the repeatable coast comparison.</summary>
+    /// <summary>Short offline crossings of the actual ford with simulated steering and pedals.</summary>
     public static class MountainFordTrials
     {
         private const string Output = "Library/Level02Ford";
@@ -28,9 +27,9 @@ namespace TerraDrive.Level02.Completion.Editor
         private static RoadWaterResistance water;
         private static WheelCollider[] wheels;
         private static BoxCollider hull;
-        private static int trial, stage, originalEmissions, minGrounded, peakParticles;
+        private static int trial, stage, originalEmissions, originalWakes, minGrounded, peakParticles;
         private static float clock, start, entry, submerged, drag, deepestWheel, highDryWheel, lowestClearance;
-        private static float progressAt;
+        private static float progressAt, firstWetAt, wetEnteredStation, wetExitedStation;
         private static bool background, midShot, entryShot, wetReached, captureOnly;
 
         public static void Start(bool captureOnly = false)
@@ -78,12 +77,12 @@ namespace TerraDrive.Level02.Completion.Editor
             try
             {
                 bool reverse = trial == 1;
-                bool coast = trial == 2;
+                bool fast = trial == 2;
                 float direction = reverse ? -1 : 1;
                 float time = Time.time;
                 if (stage == 0)
                 {
-                    float station = coast ? 821 : reverse ? 851 : 808;
+                    float station = fast ? 802 : reverse ? 851 : 808;
                     var forward = G.Forward(station) * direction;
                     body.position = G.At(station) + Vector3.up * .42f;
                     body.rotation = Quaternion.LookRotation(forward);
@@ -93,6 +92,7 @@ namespace TerraDrive.Level02.Completion.Editor
                     input.simulatedBrake = .72f;
                     Physics.SyncTransforms();
                     originalEmissions = effects.EmittedDroplets;
+                    originalWakes = effects.EmittedWakes;
                     clock = start = progressAt = time;
                     entry = submerged = drag = peakParticles = 0;
                     highDryWheel = deepestWheel = 0;
@@ -112,61 +112,60 @@ namespace TerraDrive.Level02.Completion.Editor
                     input.simulatedBrake = .72f;
                     if (car.IgnitionState == EngineState.Off) car.ToggleIgnition();
                     if (time - clock < 2.15f || car.IgnitionState != EngineState.Running || car.SpeedKph > .08f) return;
-                    if (!input.vehicleInput.TrySelectDirection(coast ? DriveDirection.Neutral : DriveDirection.Forward))
+                    if (!input.vehicleInput.TrySelectDirection(DriveDirection.Forward))
                         throw new InvalidOperationException("Physical shift preconditions not met.");
                     input.simulatedBrake = 0;
-                    if (coast)
-                    {
-                        body.position = G.At(821) + Vector3.up * .25f;
-                        body.linearVelocity = G.Forward(821) * (35f / 3.6f);
-                        Physics.SyncTransforms();
-                    }
                     start = time;
                     stage = 2;
                 }
 
                 var projection = G.Project(body.position);
                 float s = projection.station;
-                if (time - start > 37f || Mathf.Abs(projection.lateral) > 1.75f)
-                    throw new InvalidOperationException("Crossing did not stay on the drivable ford line.");
+                if (time - start > 37f || Mathf.Abs(projection.lateral) > 1.95f)
+                    throw new InvalidOperationException($"Crossing left the test line at {s:F2} m, lateral {projection.lateral:F2} m, speed {car.SpeedKph:F2} km/h.");
                 float speed = car.SpeedKph;
-                if (!coast)
-                {
-                    var target = G.At(s + direction * (3.35f + speed * .1f));
-                    var local = car.transform.InverseTransformPoint(target);
-                    float angle = Mathf.Atan2(2 * 2.682f * local.x, local.x * local.x + local.z * local.z) * Mathf.Rad2Deg;
-                    input.simulatedSteering = Mathf.Clamp(angle / 27f, -1, 1);
-                    float error = 12f - speed;
-                    input.simulatedThrottle = error > 0 ? Mathf.Clamp01(.33f + error * .15f) : 0;
-                    input.simulatedBrake = error < -1.5f ? Mathf.Clamp01((-error - 1.5f) * .115f) : 0;
-                }
-                if ((s - G.Ford) * direction < -4.8f) entry = speed;
+                var target = G.At(s + direction * (3.35f + speed * .10f));
+                var local = car.transform.InverseTransformPoint(target);
+                float angle = Mathf.Atan2(2 * 2.682f * local.x, local.x * local.x + local.z * local.z) * Mathf.Rad2Deg;
+                input.simulatedSteering = Mathf.Clamp(angle / 27f, -1, 1);
+                float error = (fast ? 40f : 12f) - speed;
+                input.simulatedThrottle = error > 0 ? Mathf.Clamp01(.33f + error * .15f) : 0;
+                input.simulatedBrake = error < -1.5f ? Mathf.Clamp01((-error - 1.5f) * .115f) : 0;
+                if (input.WaitingForRelease || input.Selected != DrivingInputSource.MOZA)
+                    input.simulatedThrottle = input.simulatedBrake = input.simulatedSteering = 0f;
                 submerged = Mathf.Max(submerged, effects.WetWheelDepth);
                 drag = Mathf.Max(drag, water.DragNewtons);
                 peakParticles = Mathf.Max(peakParticles, effects.LiveDroplets);
                 if (effects.WetWheelDepth > .016f)
                 {
+                    if (!wetReached)
+                    {
+                        entry = speed;
+                        firstWetAt = time;
+                        wetEnteredStation = s;
+                    }
                     wetReached = true;
+                    wetExitedStation = s;
                     minGrounded = Mathf.Min(minGrounded, car.GroundedWheelCount);
                     lowestClearance = Mathf.Min(lowestClearance, hull.bounds.min.y - effects.creek.transform.position.y);
                     progressAt = time;
                 }
-                if (Mathf.Abs(s - G.Ford) < 8f)
+                if (Mathf.Abs(s - G.Ford) < 12f)
                     foreach (var wheel in wheels)
                     {
                         if (!wheel.GetGroundHit(out var hit)) continue;
-                        if (Mathf.Abs(s - G.Ford) > 3.25f && !wetReached)
+                        if (!wetReached)
                             highDryWheel = Mathf.Max(highDryWheel, hit.point.y);
                         else if (effects.creek.DepthAt(hit.point) > .045f)
                             deepestWheel = deepestWheel == 0 ? hit.point.y : Mathf.Min(deepestWheel, hit.point.y);
                     }
 
-                if (coast && !entryShot && effects.LiveDroplets >= 5)
+                if (fast && !entryShot && effects.LiveDroplets >= 5)
                 {
                     entryShot = true;
                     Photograph("Ford-04-entry-spray", new Vector3(-4,1.65f,-3.6f));
                 }
-                if (coast && !midShot && effects.WetWheelDepth > .12f && effects.LiveDroplets >= 16)
+                if (fast && !midShot && effects.WetWheelDepth > .12f && effects.LiveDroplets >= 16)
                 {
                     midShot = true;
                     Photograph("Ford-03-buggy-in-water", new Vector3(4.6f,1.65f,2.2f));
@@ -176,10 +175,12 @@ namespace TerraDrive.Level02.Completion.Editor
                     throw new InvalidOperationException("No verified wet wheel contact through the ford.");
                 Results.Add(new
                 {
-                    trial = coast ? "forward coast 35 km/h" : reverse ? "powered opposite bank" : "powered towards finish",
+                    trial = fast ? "powered fast crossing" : reverse ? "powered opposite bank" : "powered towards finish",
                     entryKph = entry, exitKph = speed, maxWheelImmersion = submerged, peakWaterNewtons = drag,
                     wetWheelContactsMinimum = minGrounded, wheelDropFromDryLip = highDryWheel - deepestWheel,
                     minBodyClearanceAboveWater = lowestClearance, peakParticles, droplets = effects.EmittedDroplets - originalEmissions,
+                    wakes = effects.EmittedWakes - originalWakes, wetSeconds = progressAt - firstWetAt,
+                    wettedTravelMetres = Mathf.Abs(wetExitedStation - wetEnteredStation),
                     particleCountAtExit = effects.LiveDroplets, exitStation = s, waterNewtonsAfterExit = water.DragNewtons,
                     secondsSinceLastWetContact = time - progressAt, lateralMetres = projection.lateral
                 });

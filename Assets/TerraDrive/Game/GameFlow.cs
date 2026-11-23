@@ -38,9 +38,11 @@ namespace TerraDrive.Game
             menuInput.ButtonPressed += BindPressed;
             panel.BackRequested += PanelBack;
             panel.ConfigureScene(mainMenu, view.desktopCamera.transform);
+            panel.ConfigureFeedback(transform);
             menuInput.Configure(PlayerPrefs.HasKey("TerraDrive.SimulatorControls.v1."+GameSave.ActiveProfile) ? null : Store.Data.menuButtons);
             ApplySettings();
             State = mainMenu ? FlowState.MainMenu : FlowState.Driving;
+            SceneAmbience.Attach(this);
             if (mainMenu) ShowMain();
             else { panel.UseCockpitMaterial(); panel.Hide(); }
             initialized = true;
@@ -258,7 +260,7 @@ namespace TerraDrive.Game
             bindingCapture = -1;
             menuInput.Configure(values);
             ShowBindings();
-            for (int i = 0; i < index; i++) panel.Move(1);
+            for (int i = 0; i < index; i++) panel.Move(1, false);
         }
 
         public void Pause()
@@ -372,6 +374,7 @@ namespace TerraDrive.Game
         }
         private void Back()
         {
+            if (screen != Screen.Finish || State == FlowState.Finished) panel.PlayConfirmation();
             switch (screen)
             {
                 case Screen.Main: ShowQuit(); break;

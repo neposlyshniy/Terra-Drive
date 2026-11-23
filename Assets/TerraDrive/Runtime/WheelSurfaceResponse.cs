@@ -39,7 +39,11 @@ namespace TerraDrive.Environment
         }
 
         private void OnEnable() { if (vehicle != null) vehicle.SetSurfaceProvider(this); }
-        private void Start() => vehicle.SetSurfaceProvider(this);
+        private void Start()
+        {
+            vehicle.SetSurfaceProvider(this);
+            TireSurfaceAudio.Attach(this);
+        }
 
         private void OnDisable()
         {

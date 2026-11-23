@@ -61,6 +61,16 @@ namespace TerraDrive.Game
         private bool finishPoseActive;
         private Vector3 beforeFinishPosition, beforeFinishScale;
         private Quaternion beforeFinishRotation;
+        private MenuFeedback feedback;
+        private int selectionBeforeInput = -1;
+
+        internal void ConfigureFeedback(Transform owner) => feedback = new MenuFeedback(owner);
+
+        internal void PlayConfirmation()
+        {
+            selectionBeforeInput = -1;
+            feedback?.Confirm();
+        }
 
         public void ConfigureScene(bool isMain, Transform fixedView)
         {
@@ -82,6 +92,7 @@ namespace TerraDrive.Game
         }
         public void Show(string title,string subtitle,string info,MenuOption[] options,string help,int selected=0,MenuLayout layout=MenuLayout.Buttons)
         {
+            selectionBeforeInput = -1;
             if (layout != MenuLayout.Finish) RestoreFinishPose();
             if (finishSurface != null) finishSurface.gameObject.SetActive(layout == MenuLayout.Finish);
             if (finishChooseHint != null) finishChooseHint.gameObject.SetActive(false);
@@ -212,7 +223,7 @@ namespace TerraDrive.Game
                 }
                 Paint(row,option,i==Selected,true);
             }
-            if(options.Length>0&&!options[Selected].enabled)Move(1);
+            if(options.Length>0&&!options[Selected].enabled)Move(1, false);
             if(mainScene&&menuView!=null&&!manuallyPlaced)
             {
                 float distance=main?theme.mainDistance:routes?theme.routeDistance:theme.wideDistance;
@@ -291,14 +302,22 @@ namespace TerraDrive.Game
             row.caption.color=Layout==MenuLayout.Bindings&&active?new Color(.07f,.07f,.07f):theme.muted;
             if(Layout==MenuLayout.Routes)row.number.color=active?theme.orangeLight:theme.muted;
         }
-        public void Hide(){Visible=false;group.alpha=0;group.interactable=false;}
-        public void Move(int direction)
+        public void Hide(){Visible=false;group.alpha=0;group.interactable=false;selectionBeforeInput=-1;}
+        public void Move(int direction, bool playSound = true)
         {
             if(!Visible||Options.Length==0)return;
+            int previous = Selected;
             for(int i=0;i<Options.Length;i++){Selected=(Selected+direction+Options.Length)%Options.Length;if(Options[Selected].enabled)break;}
+            if (playSound) QueueNavigation(previous);
             SelectedChanged?.Invoke(Selected);
         }
-        public void Activate(int index){if(!Visible||index<0||index>=Options.Length||!Options[index].enabled)return;Selected=index;Options[index].click?.Invoke();}
+        public void Activate(int index)
+        {
+            if (!Visible || index < 0 || index >= Options.Length || !Options[index].enabled) return;
+            Selected = index;
+            PlayConfirmation();
+            Options[index].click?.Invoke();
+        }
         public void Adjust(int direction){if(Visible&&Options.Length>0)Options[Selected].adjust?.Invoke(direction);}
         public void SetHelp(string value){footer.text=value;footer.gameObject.SetActive(!string.IsNullOrWhiteSpace(value));}
         public void SetLoadingProgress(float value)
@@ -310,6 +329,17 @@ namespace TerraDrive.Game
         {
             float from=group.alpha;for(float t=0;t<seconds;t+=Time.unscaledDeltaTime){group.alpha=Mathf.Lerp(from,target,Mathf.SmoothStep(0,1,t/seconds));yield return null;}group.alpha=target;
         }
+        private void QueueNavigation(int previous)
+        {
+            if (previous != Selected && selectionBeforeInput < 0) selectionBeforeInput = previous;
+        }
+
+        private void LateUpdate()
+        {
+            if (Visible && selectionBeforeInput >= 0 && selectionBeforeInput != Selected) feedback?.Navigate();
+            selectionBeforeInput = -1;
+        }
+
         private void Update()
         {
             if(!Visible)return;
@@ -319,12 +349,21 @@ namespace TerraDrive.Game
             for(int i=0;i<Options.Length;i++)
             {
                 if(!Options[i].enabled||!RectTransformUtility.RectangleContainsScreenPoint(rows[i].transform,p,view))continue;
-                if(moved)Selected=i;
+                if (moved)
+                {
+                    int previous = Selected;
+                    Selected = i;
+                    QueueNavigation(previous);
+                }
                 if(Options[i].progress>=0&&mouse.leftButton.isPressed&&RectTransformUtility.ScreenPointToLocalPointInRectangle(rows[i].track.rectTransform,p,view,out var local))
                 {
                     var r=rows[i].track.rectTransform.rect;
                     float delta=Mathf.InverseLerp(r.xMin,r.xMax,local.x)-Options[i].progress;
-                    if(Mathf.Abs(delta)>.025f)Options[i].adjust?.Invoke(delta>0?1:-1);
+                    if (Mathf.Abs(delta) > .025f && Options[i].adjust != null)
+                    {
+                        if (mouse.leftButton.wasPressedThisFrame) PlayConfirmation();
+                        Options[i].adjust.Invoke(delta > 0 ? 1 : -1);
+                    }
                     return;
                 }
                 if(mouse.leftButton.wasPressedThisFrame)rows[i].button.onClick.Invoke();return;

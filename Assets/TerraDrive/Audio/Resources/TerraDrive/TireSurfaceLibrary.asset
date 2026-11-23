@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad6c43b91b38e014983557e3fc720e7a, type: 3}
+  m_Name: TireSurfaceLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Environment.TireAudioLibrary
+  dryEarth: {fileID: 8300000, guid: f35cb75a3ef9f95458094a490e84a383, type: 3}
+  dampEarth: {fileID: 8300000, guid: 0c43a4b4b09c6654e8844d56aa126890, type: 3}
+  gravel: {fileID: 8300000, guid: 461dd2ae2c1568d478fe8429ef43a6c1, type: 3}
+  mud: {fileID: 8300000, guid: a8ed35fbdb0503347b8763358a754dbf, type: 3}
+  deepMud: {fileID: 8300000, guid: 57dff0795846cc745a21bc35580513b0, type: 3}
+  grass: {fileID: 8300000, guid: d65f2756c835849408cbc188a97aa502, type: 3}
+  water: {fileID: 8300000, guid: 5a96d16df0ad4a243995c3cc6875764b, type: 3}
+  waterEntry:
+  - {fileID: 8300000, guid: b6b7bb452c8f8d34c994e3f40d8e5f6e, type: 3}
+  - {fileID: 8300000, guid: 3339a812a4170654c9c27c212ef3efa9, type: 3}
+  - {fileID: 8300000, guid: 609c487df52b8a6499ee2ff0e799aa4f, type: 3}
+  waterExit:
+  - {fileID: 8300000, guid: c0d68ee5cc4f66a448aef97eb9c0a15f, type: 3}
+  - {fileID: 8300000, guid: 463477b6e99baa14fab5482dcb00177a, type: 3}
+  - {fileID: 8300000, guid: 1c24019dbbe02a4429b4eee866e00825, type: 3}
+  rollingGain: 0.48
+  splashGain: 0.49

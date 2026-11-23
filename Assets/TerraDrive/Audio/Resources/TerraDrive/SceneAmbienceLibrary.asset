@@ -1,0 +1,83 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f26ef2eec4452fe42b0a9e2a06da4a03, type: 3}
+  m_Name: SceneAmbienceLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Game.SceneAmbienceLibrary
+  menuMusic: {fileID: 8300000, guid: 45b9ce138f3c6d947bd16ae5651bd43c, type: 3}
+  musicGain: 0.27
+  profiles:
+  - sceneName: Level01_ForestValley
+    layers:
+    - label: Forest birds
+      clip: {fileID: 8300000, guid: 27e11c988d3a8b54685e5eac82a130e3, type: 3}
+      gain: 0.18
+      variation: 0.17
+      position: {x: 0, y: 0, z: 0}
+      range: 0
+    - label: Wind in trees
+      clip: {fileID: 8300000, guid: b24558433ea16df48b43dfbcf15ab79d, type: 3}
+      gain: 0.105
+      variation: 0.23
+      position: {x: 0, y: 0, z: 0}
+      range: 0
+  - sceneName: Level02_MountainPass
+    layers:
+    - label: Wind over the pass
+      clip: {fileID: 8300000, guid: c80d3334a8d75774c90f31658332c2f3, type: 3}
+      gain: 0.16
+      variation: 0.24
+      position: {x: 0, y: 0, z: 0}
+      range: 0
+    - label: Distant birds
+      clip: {fileID: 8300000, guid: 27e11c988d3a8b54685e5eac82a130e3, type: 3}
+      gain: 0.05
+      variation: 0.2
+      position: {x: 0, y: 0, z: 0}
+      range: 0
+    - label: River upstream
+      clip: {fileID: 8300000, guid: ae5c93d30081f224facad1943de2cb45, type: 3}
+      gain: 0.12
+      variation: 0.04
+      position: {x: 109.06501, y: 49.901466, z: 20.785408}
+      range: 50
+    - label: River at the ford
+      clip: {fileID: 8300000, guid: ae5c93d30081f224facad1943de2cb45, type: 3}
+      gain: 0.25
+      variation: 0.04
+      position: {x: 143.88971, y: 49.901466, z: 17.253326}
+      range: 62
+    - label: River downstream
+      clip: {fileID: 8300000, guid: ae5c93d30081f224facad1943de2cb45, type: 3}
+      gain: 0.12
+      variation: 0.04
+      position: {x: 178.71442, y: 49.901466, z: 13.721245}
+      range: 50
+  - sceneName: Level03_AfterRain
+    layers:
+    - label: Rain dripping through leaves
+      clip: {fileID: 8300000, guid: dd4cd7c0c469dd347bce44b68e07a678, type: 3}
+      gain: 0.15
+      variation: 0.19
+      position: {x: 0, y: 0, z: 0}
+      range: 0
+    - label: Wind in wet trees
+      clip: {fileID: 8300000, guid: b24558433ea16df48b43dfbcf15ab79d, type: 3}
+      gain: 0.078
+      variation: 0.26
+      position: {x: 0, y: 0, z: 0}
+      range: 0
+    - label: Distant birds
+      clip: {fileID: 8300000, guid: 27e11c988d3a8b54685e5eac82a130e3, type: 3}
+      gain: 0.047
+      variation: 0.28
+      position: {x: 0, y: 0, z: 0}
+      range: 0
