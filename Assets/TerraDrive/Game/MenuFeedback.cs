@@ -19,12 +19,15 @@ namespace TerraDrive.Game
             source.playOnAwake = false;
             source.spatialBlend = 0f;
             source.priority = 96;
+            source.volume = GameAudioLevels.Interface;
         }
 
         public void Navigate()
         {
             if (move != null && lastConfirmationFrame != Time.frameCount) source.PlayOneShot(move, .14f);
         }
+
+        public void ApplyVolume() => source.volume = GameAudioLevels.Interface;
 
         public void Confirm()
         {

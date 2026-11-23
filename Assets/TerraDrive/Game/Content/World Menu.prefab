@@ -1681,7 +1681,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "ENTER / A   \u0412\u042B\u0411\u0420\u0410\u0422\u042C"
+  m_Text: "A   \u0412\u042B\u0411\u0420\u0410\u0422\u042C"
 --- !u!1 &1462273894643300284
 GameObject:
   m_ObjectHideFlags: 0
@@ -6726,7 +6726,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "ESC / B   \u041D\u0410\u0417\u0410\u0414"
+  m_Text: "B   \u041D\u0410\u0417\u0410\u0414"
 --- !u!114 &8026206835288622316
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using TerraDrive.Hardware;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -62,9 +63,11 @@ namespace TerraDrive.Game
         private Vector3 beforeFinishPosition, beforeFinishScale;
         private Quaternion beforeFinishRotation;
         private MenuFeedback feedback;
+        private MainMenuControlGuide controlsGuide;
         private int selectionBeforeInput = -1;
 
         internal void ConfigureFeedback(Transform owner) => feedback = new MenuFeedback(owner);
+        internal void ApplyFeedbackVolume() => feedback?.ApplyVolume();
 
         internal void PlayConfirmation()
         {
@@ -90,9 +93,35 @@ namespace TerraDrive.Game
             for(int i=0;i<rows.Length;i++){int index=i;rows[i].button.onClick.AddListener(()=>Activate(index));}
             backButton.onClick.AddListener(()=>BackRequested?.Invoke());ready=true;
         }
+        private void EnsureRows(int count)
+        {
+            int existing = rows.Length;
+            if (existing >= count) return;
+            var template = rows[existing - 1];
+            Array.Resize(ref rows, count);
+            for (int i = existing; i < count; i++)
+            {
+                var root = Instantiate(template.transform, buttonsRoot, false);
+                root.name = "Menu item " + (i + 1);
+                var row = new Row
+                {
+                    transform = root, button = root.GetComponent<Button>(), background = root.GetComponent<MenuPlate>(),
+                    track = Child(template.track), progress = Child(template.progress), knob = Child(template.knob),
+                    separator = Child(template.separator), icon = Child(template.icon), lockIcon = Child(template.lockIcon),
+                    title = Child(template.title), caption = Child(template.caption), value = Child(template.value), number = Child(template.number)
+                };
+                rows[i] = row;
+                int index = i;
+                row.button.onClick.AddListener(() => Activate(index));
+
+                T Child<T>(T element) where T : Component =>
+                    root.GetChild(element.transform.GetSiblingIndex()).GetComponent<T>();
+            }
+        }
         public void Show(string title,string subtitle,string info,MenuOption[] options,string help,int selected=0,MenuLayout layout=MenuLayout.Buttons)
         {
             selectionBeforeInput = -1;
+            EnsureRows(options.Length);
             if (layout != MenuLayout.Finish) RestoreFinishPose();
             if (finishSurface != null) finishSurface.gameObject.SetActive(layout == MenuLayout.Finish);
             if (finishChooseHint != null) finishChooseHint.gameObject.SetActive(false);
@@ -103,6 +132,14 @@ namespace TerraDrive.Game
             eyebrow.gameObject.SetActive(false);
             bool main=layout==MenuLayout.Main,routes=layout==MenuLayout.Routes,settings=layout==MenuLayout.Settings;
             bool finish=layout==MenuLayout.Finish,dialog=layout==MenuLayout.Dialog,loading=layout==MenuLayout.Loading;
+            bool compactSettings = settings && options.Length > 8;
+            var controls = SimulatorControls.Current;
+            if (main && Application.isPlaying)
+            {
+                controlsGuide ??= new MainMenuControlGuide(transform, theme);
+                controlsGuide.Refresh(controls);
+            }
+            if (controlsGuide != null) controlsGuide.Root.gameObject.SetActive(main);
             logo.gameObject.SetActive(true);logo.sprite=main||routes?theme.stackedLogo:theme.horizontalLogo;
             Set(logo.rectTransform,main?new Vector2(0,275):new Vector2(-545,422),main?new Vector2(1080,470):new Vector2(460,160));
             heading.gameObject.SetActive(!main);
@@ -135,15 +172,19 @@ namespace TerraDrive.Game
             }
             if(loading){Set(heading.rectTransform,new Vector2(0,80),new Vector2(1400,180));heading.alignment=TextAnchor.MiddleCenter;heading.fontSize=85;Set(introduction.rectTransform,new Vector2(0,-60),new Vector2(1400,80));}
             backButton.gameObject.SetActive(!main&&!loading);
-            backLabel.text="ESC / B   НАЗАД";submitLabel.text="ENTER / A   ВЫБРАТЬ";
-            submitLabel.gameObject.SetActive(!loading);footer.gameObject.SetActive(!string.IsNullOrWhiteSpace(help));
+            string back = HardwareControlLabels.Action(controls.menu[5], "назад");
+            string choose = HardwareControlLabels.Action(controls.menu[4], "выбрать");
+            backLabel.text=string.IsNullOrEmpty(back) ? "НАЗАД" : back.ToUpperInvariant();
+            submitLabel.text=choose.ToUpperInvariant();
+            submitLabel.gameObject.SetActive(!main && !loading && !string.IsNullOrEmpty(choose));footer.gameObject.SetActive(!string.IsNullOrWhiteSpace(help));
             Set(footer.rectTransform,new Vector2(0,-430),new Vector2(1420,50));footer.fontSize=21;footer.alignment=TextAnchor.MiddleCenter;
             if (finish)
             {
                 // Keep all hints inside the same compact block. B is available only after stopping.
                 bool canChoose = options.Length > 0 && options[0].enabled;
                 backButton.gameObject.SetActive(false);submitLabel.gameObject.SetActive(false);footer.gameObject.SetActive(false);
-                finishChooseHint.text = canChoose ? "A / Enter — выбрать" : help;
+                finishChooseHint.text = canChoose ? choose : help;
+                finishBackHint.GetComponent<Text>().text = string.IsNullOrEmpty(back) ? "Назад" : back;
                 finishChooseHint.gameObject.SetActive(true);finishBackHint.gameObject.SetActive(canChoose);
                 Set(finishChooseHint.rectTransform,canChoose?new Vector2(-245,-338):new Vector2(0,-338),canChoose?new Vector2(470,48):new Vector2(1030,48));
             }
@@ -200,13 +241,16 @@ namespace TerraDrive.Game
                     }
                     else
                     {
-                        Set(row.transform,new Vector2(260,180-item*145),new Vector2(920,123));item++;
-                        Set(row.title.rectTransform,new Vector2(-30,option.progress>=0?30:15),new Vector2(870,68));row.title.fontSize=37;
+                        Set(row.transform,new Vector2(260,compactSettings?250-item*84:180-item*145),
+                            new Vector2(920,compactSettings?76:123));item++;
+                        Set(row.title.rectTransform,new Vector2(-30,compactSettings?(option.progress>=0?16:0):option.progress>=0?30:15),
+                            new Vector2(870,compactSettings?42:68));row.title.fontSize=compactSettings?34:37;
                         Set(row.caption.rectTransform,new Vector2(-10,-28),new Vector2(870,54));row.caption.fontSize=23;
-                        Set(row.value.rectTransform,new Vector2(365,option.progress>=0?-30:10),new Vector2(150,55));row.value.fontSize=31;
-                        Set(row.track.rectTransform,new Vector2(-75,-31),new Vector2(690,10));
-                        Set(row.progress.rectTransform,new Vector2(-75,-31),new Vector2(690,10));
-                        Set(row.knob.rectTransform,new Vector2(-420+690*Mathf.Clamp01(option.progress),-31),new Vector2(23,23));
+                        float sliderY = compactSettings ? -20 : -31;
+                        Set(row.value.rectTransform,new Vector2(365,option.progress>=0?sliderY:10),new Vector2(150,48));row.value.fontSize=31;
+                        Set(row.track.rectTransform,new Vector2(-75,sliderY),new Vector2(690,10));
+                        Set(row.progress.rectTransform,new Vector2(-75,sliderY),new Vector2(690,10));
+                        Set(row.knob.rectTransform,new Vector2(-420+690*Mathf.Clamp01(option.progress),sliderY),new Vector2(23,23));
                     }
                 }
                 else if(dialog)
@@ -244,7 +288,7 @@ namespace TerraDrive.Game
             finishSurface.Paint(top,bottom,theme.outline,2f);
             finishSurface.material=cockpitMaterial;
             finishChooseHint = FinishHint("Finish choose hint",new Vector2(-245,-338));
-            var back = FinishHint("Finish back hint",new Vector2(245,-338));back.text="B / Esc — назад";
+            var back = FinishHint("Finish back hint",new Vector2(245,-338));
             finishBackHint=back.gameObject.AddComponent<Button>();finishBackHint.transition=Selectable.Transition.None;
             finishBackHint.onClick.AddListener(()=>BackRequested?.Invoke());
         }

@@ -85,7 +85,7 @@ namespace TerraDrive.VR
             XRDevice.DisableAutoXRCameraTracking(xrCamera, true);
 #pragma warning restore CS0618
             desktopData.allowXRRendering = false;
-            ShowDesktop("Desktop — F8: VR, F9: head preview");
+            ShowDesktop("Desktop");
         }
 
         private IEnumerator Start()
@@ -146,7 +146,7 @@ namespace TerraDrive.VR
                 SetPreviewPose(Vector3.zero, Quaternion.identity);
                 ShowXRView(false);
                 ActiveMode = mode;
-                Status = "Head preview (NOT VR) — hold RMB to look, F10: center, F9: desktop";
+                Status = "Предпросмотр положения головы";
             }
             else if (mode == ViewMode.VirtualReality)
             {
@@ -203,7 +203,7 @@ namespace TerraDrive.VR
                     CalibrateOrigin();
                     ShowXRView(true);
                     ActiveMode = ViewMode.VirtualReality;
-                    Status = "OpenXR — F8: desktop; F10: seated recenter while stopped";
+                    Status = "OpenXR";
                     yield break;
                 }
                 yield return null;
@@ -298,7 +298,7 @@ namespace TerraDrive.VR
             if (ActiveMode != ViewMode.VirtualReality || !HasHeadPose()) return;
             var vehicleBody = seatAnchor.seat != null ? seatAnchor.seat.GetComponentInParent<Rigidbody>() : null;
             if (vehicleBody != null && vehicleBody.linearVelocity.sqrMagnitude > 0.25f)
-            { Status = "Stop the buggy before seated recenter (F10)."; return; }
+            { Status = "Для центрирования взгляда остановите багги."; return; }
             CalibrateOrigin();
             Status = "OpenXR — seated view centered";
         }
@@ -339,7 +339,7 @@ namespace TerraDrive.VR
         {
             StopOwnedXR();
             RestorePipeline();
-            ShowDesktop(message + ". Desktop retained; retry with F8 after connecting Quest Link.");
+            ShowDesktop(message + ". Подключите Quest Link и повторите попытку.");
             Debug.Log("Terra Drive: " + Status, this);
         }
 
@@ -375,8 +375,8 @@ namespace TerraDrive.VR
             return; // Desktop IMGUI is not a stereo/world-space VR interface.
 #else
             helpStyle ??= new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter };
-            GUI.Box(new Rect(12, 12, Mathf.Min(Screen.width - 24, 680), 72),
-                "Terra Drive | " + Status + "\nW/S: drive/brake | A/D: steer | F8: VR | F9: head preview", helpStyle);
+            GUI.Box(new Rect(12, 12, Mathf.Min(Screen.width - 24, 680), 44),
+                "Terra Drive | " + Status, helpStyle);
 #endif
         }
 

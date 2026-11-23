@@ -103,11 +103,11 @@ namespace TerraDrive.Game
                 // The menu and its route selector share the same running track.
                 if (showMusic && !music.isPlaying) music.UnPause();
                 if (showMusic && !music.isPlaying) music.Play();
-                music.volume = Mathf.Lerp(music.volume, showMusic ? musicGain : 0f, blend);
+                music.volume = Mathf.Lerp(music.volume, showMusic ? musicGain * GameAudioLevels.Music : 0f, blend);
                 if (!showMusic && music.isPlaying && music.volume < .001f) music.Pause();
             }
 
-            float ambienceGain = loading ? 0f : choosing ? .68f : 1f;
+            float ambienceGain = (loading ? 0f : choosing ? .68f : 1f) * GameAudioLevels.Environment;
             foreach (var voice in environment)
             {
                 float drift = Mathf.Sin(clock * (2f * Mathf.PI / voice.period) + voice.phase);

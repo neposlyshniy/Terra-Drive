@@ -20,8 +20,8 @@ namespace MotionCore.Vehicle.Controllers
 
             [NonSerialized] public AudioSource drive;
             [NonSerialized] public AudioSource coast;
-            [NonSerialized] public float driveStopGain;
-            [NonSerialized] public float coastStopGain;
+            [NonSerialized] public float driveGain;
+            [NonSerialized] public float coastGain;
         }
 
         [SerializeField] private BasicCarController vehicle;
@@ -56,7 +56,7 @@ namespace MotionCore.Vehicle.Controllers
         private RpmBand[] activeBands;
         private AudioSource ignition;
         private EngineState previousState;
-        private float smoothedRpm, smoothedDemand, stoppingRpm, stoppingElapsed, ignitionStopGain;
+        private float smoothedRpm, smoothedDemand, stoppingRpm, stoppingElapsed, ignitionGain;
 
         private void Awake()
         {
@@ -108,6 +108,7 @@ namespace MotionCore.Vehicle.Controllers
             float dt = Time.deltaTime;
             if (state == EngineState.Running) UpdateRunning(dt);
             else if (state == EngineState.Stopping) UpdateStopping(dt);
+            else if (state == EngineState.Starting && ignition != null) ignition.volume = ignitionGain * UserVolume;
         }
 
         private void EnterState(EngineState state)
@@ -128,14 +129,8 @@ namespace MotionCore.Vehicle.Controllers
                 case EngineState.Stopping:
                     stoppingRpm = vehicle.EngineRpm;
                     stoppingElapsed = 0f;
-                    foreach (RpmBand band in activeBands)
-                    {
-                        band.driveStopGain = band.drive != null ? band.drive.volume : 0f;
-                        band.coastStopGain = band.coast != null ? band.coast.volume : 0f;
-                    }
                     if (previousState == EngineState.Running && shutdownClip != null)
                         PlayIgnition(shutdownClip, shutdownGain);
-                    ignitionStopGain = ignition != null ? ignition.volume : 0f;
                     break;
             }
         }
@@ -145,7 +140,8 @@ namespace MotionCore.Vehicle.Controllers
             if (ignition == null || clip == null) return;
             ignition.Stop();
             ignition.clip = clip;
-            ignition.volume = gain * masterGain * UserVolume;
+            ignitionGain = gain * masterGain;
+            ignition.volume = ignitionGain * UserVolume;
             ignition.Play();
         }
 
@@ -161,9 +157,10 @@ namespace MotionCore.Vehicle.Controllers
             {
                 float clipProgress = (float)ignition.timeSamples / startupClip.samples;
                 startupProgress = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(startupBlendFrom, 1f, clipProgress));
-                ignition.volume = startupGain * masterGain * UserVolume * Mathf.Sqrt(1f - startupProgress);
+                ignitionGain = startupGain * masterGain * Mathf.Sqrt(1f - startupProgress);
+                ignition.volume = ignitionGain * UserVolume;
             }
-            float gain = masterGain * UserVolume * Mathf.Clamp01(volumeByRpm.Evaluate(smoothedRpm))
+            float gain = masterGain * Mathf.Clamp01(volumeByRpm.Evaluate(smoothedRpm))
                 * Mathf.Lerp(unloadedGain, 1f, smoothedDemand) * Mathf.Sqrt(startupProgress);
 
             int upper = 0;
@@ -181,8 +178,8 @@ namespace MotionCore.Vehicle.Controllers
                 float pitch = EvaluatePitch(band);
                 float driveWeight = band.coast != null ? Mathf.Sqrt(smoothedDemand) : 1f;
                 float coastWeight = band.drive != null ? Mathf.Sqrt(1f - smoothedDemand) : 1f;
-                UpdateLoop(band.drive, volume * driveWeight, pitch, blend);
-                UpdateLoop(band.coast, volume * coastWeight, pitch, blend);
+                UpdateLoop(band.drive, ref band.driveGain, volume * driveWeight, pitch, blend);
+                UpdateLoop(band.coast, ref band.coastGain, volume * coastWeight, pitch, blend);
             }
         }
 
@@ -196,10 +193,10 @@ namespace MotionCore.Vehicle.Controllers
             foreach (RpmBand band in activeBands)
             {
                 float pitch = EvaluatePitch(band);
-                FadeLoop(band.drive, band.driveStopGain * envelope, pitch);
-                FadeLoop(band.coast, band.coastStopGain * envelope, pitch);
+                FadeLoop(band.drive, band.driveGain * envelope * UserVolume, pitch);
+                FadeLoop(band.coast, band.coastGain * envelope * UserVolume, pitch);
             }
-            if (ignition != null) ignition.volume = ignitionStopGain * envelope;
+            if (ignition != null) ignition.volume = ignitionGain * envelope * UserVolume;
         }
 
         private float EvaluatePitch(RpmBand band) =>
@@ -207,13 +204,18 @@ namespace MotionCore.Vehicle.Controllers
 
         private static float Response(float seconds, float dt) => 1f - Mathf.Exp(-dt / Mathf.Max(.01f, seconds));
 
-        private static void UpdateLoop(AudioSource source, float target, float pitch, float blend)
+        private void UpdateLoop(AudioSource source, ref float gain, float target, float pitch, float blend)
         {
             if (source == null) return;
             source.pitch = pitch;
-            source.volume = Mathf.Lerp(source.volume, target, blend);
+            gain = Mathf.Lerp(gain, target, blend);
+            source.volume = gain * UserVolume;
             if (target > VoiceThreshold && !source.isPlaying) source.Play();
-            else if (target <= VoiceThreshold && source.volume <= VoiceThreshold && source.isPlaying) Silence(source);
+            else if (target <= VoiceThreshold && gain <= VoiceThreshold && source.isPlaying)
+            {
+                gain = 0f;
+                Silence(source);
+            }
         }
 
         private static void FadeLoop(AudioSource source, float volume, float pitch)
@@ -229,10 +231,12 @@ namespace MotionCore.Vehicle.Controllers
             {
                 foreach (RpmBand band in activeBands)
                 {
+                    band.driveGain = band.coastGain = 0f;
                     Silence(band.drive);
                     Silence(band.coast);
                 }
             }
+            ignitionGain = 0f;
             Silence(ignition);
         }
 

@@ -6,10 +6,17 @@ namespace TerraDrive.Game
     [Serializable]
     public sealed class GameSaveData
     {
+        public const float DefaultMaster = .85f;
+        public const float DefaultCategory = 1f;
+
         public int version = 1;
         public bool[] completed = new bool[GameSave.RouteCount];
-        public float masterVolume = .85f;
-        public float engineVolume = 1f;
+        public float masterVolume = DefaultMaster;
+        public float engineVolume = DefaultCategory;
+        public float environmentVolume = DefaultCategory;
+        public float surfaceVolume = DefaultCategory;
+        public float musicVolume = DefaultCategory;
+        public float interfaceVolume = DefaultCategory;
         public int controlMode;
         public int[] menuButtons;
     }
@@ -24,18 +31,35 @@ namespace TerraDrive.Game
         public GameSave(string profile)
         {
             key = "TerraDrive.Game.v1." + profile;
-            try { Data = JsonUtility.FromJson<GameSaveData>(PlayerPrefs.GetString(key, "")); }
-            catch (ArgumentException) { Data = null; }
-            Data ??= new GameSaveData();
+            Data = new GameSaveData();
+            try
+            {
+                string saved = PlayerPrefs.GetString(key, "");
+                if (!string.IsNullOrEmpty(saved)) JsonUtility.FromJsonOverwrite(saved, Data);
+            }
+            catch (ArgumentException) { Data = new GameSaveData(); }
             if (Data.completed == null) Data.completed = new bool[RouteCount];
             Array.Resize(ref Data.completed, RouteCount);
             if (Data.menuButtons != null && Data.menuButtons.Length != 6) Data.menuButtons = null;
-            Data.masterVolume = FiniteVolume(Data.masterVolume);
+            Data.masterVolume = FiniteVolume(Data.masterVolume, GameSaveData.DefaultMaster);
             Data.engineVolume = FiniteVolume(Data.engineVolume);
+            Data.environmentVolume = FiniteVolume(Data.environmentVolume);
+            Data.surfaceVolume = FiniteVolume(Data.surfaceVolume);
+            Data.musicVolume = FiniteVolume(Data.musicVolume);
+            Data.interfaceVolume = FiniteVolume(Data.interfaceVolume);
             Data.controlMode = Mathf.Clamp(Data.controlMode, 0, 2);
         }
 
-        private static float FiniteVolume(float value) => float.IsFinite(value) ? Mathf.Clamp01(value) : .85f;
+        private static float FiniteVolume(float value, float fallback = GameSaveData.DefaultCategory) =>
+            float.IsFinite(value) ? Mathf.Clamp01(value) : fallback;
+
+        public void ResetAudio()
+        {
+            Data.masterVolume = GameSaveData.DefaultMaster;
+            Data.engineVolume = Data.environmentVolume = Data.surfaceVolume = Data.musicVolume =
+                Data.interfaceVolume = GameSaveData.DefaultCategory;
+            Save();
+        }
         public bool IsCompleted(int index) => index >= 0 && index < RouteCount && Data.completed[index];
         public bool GameCompleted => Array.TrueForAll(Data.completed, completed => completed);
 

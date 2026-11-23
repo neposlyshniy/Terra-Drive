@@ -149,8 +149,22 @@ namespace TerraDrive.VR
         private void UpdateText()
         {
             if (menuText == null) return;
+            var controls = TerraDrive.Hardware.SimulatorControls.Current;
+            var buttons = controls.menu;
+            var motion = buttons[0] == (int)MOZA.MozaButton.DpadUp && buttons[1] == (int)MOZA.MozaButton.DpadDown &&
+                buttons[2] == (int)MOZA.MozaButton.DpadLeft && buttons[3] == (int)MOZA.MozaButton.DpadRight
+                ? "Крестовина MOZA — сместить посадку"
+                : TerraDrive.Game.HardwareControlLabels.Join("   ",
+                    TerraDrive.Game.HardwareControlLabels.Action(buttons[0], "вперёд"),
+                    TerraDrive.Game.HardwareControlLabels.Action(buttons[1], "назад"),
+                    TerraDrive.Game.HardwareControlLabels.Action(buttons[2], "влево"),
+                    TerraDrive.Game.HardwareControlLabels.Action(buttons[3], "вправо"));
+            var actions = TerraDrive.Game.HardwareControlLabels.Join("   ",
+                TerraDrive.Game.HardwareControlLabels.Action(buttons[4], "сохранить"),
+                TerraDrive.Game.HardwareControlLabels.Action(buttons[5], "отменить"),
+                TerraDrive.Game.HardwareControlLabels.Action(controls.seatReset, "сбросить посадку"));
             menuText.text = "ПОСАДКА ВОДИТЕЛЯ\n" + $"Вправо: {Offset.x * 100:F0} см   Вверх: {Offset.y * 100:F0} см   Вперёд: {Offset.z * 100:F0} см\n"
-                + "Стрелки — вперёд / назад / в стороны\nPageUp / PageDown — вверх / вниз\nШаг 1 см; удержание — плавное перемещение\nEnter — сохранить   R — исходная посадка\nF6 — отменить и закрыть\nАвтомобиль автоматически удерживается" + (Error == null ? "" : "\n" + Error);
+                + TerraDrive.Game.HardwareControlLabels.Join("\n", motion, actions, "Автомобиль автоматически удерживается", Error);
         }
         private void ShowNotice(string message)
         {

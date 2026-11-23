@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using MotionCore.Vehicle.Controllers;
+using TerraDrive.Hardware;
 using TerraDrive.Input.Moza;
 using TerraDrive.VR;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace TerraDrive.Game
     public sealed class GameFlow : MonoBehaviour
     {
         public enum FlowState { MainMenu, Driving, Pausing, Paused, Finishing, Finished, Loading }
-        private enum Screen { Main, Levels, Settings, Bindings, Pause, Finish, Message, Quit }
+        private enum Screen { Main, Levels, Settings, Bindings, Pause, Finish, Message, Quit, ResetAudio }
         public bool mainMenu;
         public LevelCatalog catalog;
         public MenuPanel panel;
@@ -27,7 +28,6 @@ namespace TerraDrive.Game
         private bool initialized, stopReported;
         private float statusAfter;
         private readonly string[] actions = { "Вверх", "Вниз", "Влево", "Вправо", "Подтверждение", "Назад / отмена" };
-        private const string Help = "↑ ↓ — выбор     Enter — подтвердить     Esc — назад";
 
         private IEnumerator Start()
         {
@@ -162,25 +162,53 @@ namespace TerraDrive.Game
             }
             if (settingsTab == 0)
             {
-                var master = Option("Общая громкость", null, value: Mathf.RoundToInt(Store.Data.masterVolume * 100) + "%");
-                master.progress = Store.Data.masterVolume;
-                master.adjust = n => { Store.Data.masterVolume = Mathf.Clamp01(Store.Data.masterVolume + n * .05f); ApplySettings(); ShowSettings(3); };
-                var engine = Option("Громкость двигателя", null, value: Mathf.RoundToInt(Store.Data.engineVolume * 100) + "%");
-                engine.progress = Store.Data.engineVolume;
-                engine.adjust = n => { Store.Data.engineVolume = Mathf.Clamp01(Store.Data.engineVolume + n * .05f); ApplySettings(); ShowSettings(4); };
-                options.Add(master); options.Add(engine);
+                var data = Store.Data;
+                Volume("Общая громкость", data.masterVolume, value => data.masterVolume = value);
+                Volume("Двигатель", data.engineVolume, value => data.engineVolume = value);
+                Volume("Окружающая среда", data.environmentVolume, value => data.environmentVolume = value);
+                Volume("Дорожное покрытие", data.surfaceVolume, value => data.surfaceVolume = value);
+                Volume("Фоновая музыка", data.musicVolume, value => data.musicVolume = value);
+                Volume("Интерфейс", data.interfaceVolume, value => data.interfaceVolume = value);
+                options.Add(Option("Сбросить настройки звука", ConfirmAudioReset));
             }
             else if (settingsTab == 1)
             {
-                var mode = Option("Источник управления", () => ChangeMode(1), "← → — изменить", ModeName(Store.Data.controlMode));
+                var mode = Option("Источник управления", () => ChangeMode(1),
+                    HardwareControlLabels.Action(menuInput.Buttons[4], "сменить источник"), ModeName(Store.Data.controlMode));
                 mode.adjust = ChangeMode;
                 options.Add(mode);
                 options.Add(Option("Кнопки меню MOZA", ShowBindings, "Назначить кнопки своего руля"));
             }
             else options.Add(Option("Меню перед взглядом", () => { PlaceAtView(); panel.SetHelp("Положение панели обновлено."); }, "Изменяется только положение меню"));
-            panel.Show("НАСТРОЙКИ", "", "", options.ToArray(), settingsTab == 1 ? InputStatus() : settingsTab == 0 ? "← → — изменить значение" : "", selected, MenuLayout.Settings);
+            string help = settingsTab == 1 ? InputStatus() : settingsTab == 0
+                ? HardwareControlLabels.Horizontal(menuInput.Buttons, "изменить громкость") : "";
+            panel.Show("НАСТРОЙКИ", "", "", options.ToArray(), help, selected, MenuLayout.Settings);
+
+            void Volume(string title, float volume, Action<float> apply)
+            {
+                int index = options.Count;
+                var slider = Option(title, null, value: Mathf.RoundToInt(volume * 100f) + "%");
+                slider.progress = volume;
+                slider.adjust = change =>
+                {
+                    apply(Mathf.Clamp01(volume + change * .05f));
+                    ApplyAudioSettings();
+                    Store.Save();
+                    ShowSettings(index);
+                };
+                options.Add(slider);
+            }
         }
-        private static string ModeName(int mode) => mode == 0 ? "Keyboard" : mode == 1 ? "Auto" : "MOZA";
+        private void ConfirmAudioReset()
+        {
+            screen = Screen.ResetAudio;
+            panel.Show("СБРОСИТЬ ЗВУК?", "", "Все уровни громкости вернутся к исходным значениям.", new[]
+            {
+                Option("СБРОСИТЬ", () => { Store.ResetAudio(); ApplyAudioSettings(); ShowSettings(); }, icon: MenuIcon.Check),
+                Option("ОТМЕНА", () => ShowSettings(9), icon: MenuIcon.Cross)
+            }, "", 1, MenuLayout.Dialog);
+        }
+        private static string ModeName(int mode) => mode == 0 ? "Клавиатура" : mode == 1 ? "Авто" : "MOZA";
         private void RefreshSettings(int row) => ShowSettings(3 + row);
         private void ChangeMode(int change)
         {
@@ -190,26 +218,31 @@ namespace TerraDrive.Game
         }
         public void ApplySettings()
         {
-            AudioListener.volume = Store.Data.masterVolume;
-            var audio = vehicleStop != null ? vehicleStop.vehicle.GetComponentInChildren<BuggyEngineAudio>() : null;
-            if (audio != null) audio.UserVolume = Store.Data.engineVolume;
+            ApplyAudioSettings();
             if (menuInput.source != null)
             {
-                var shared=TerraDrive.Hardware.SimulatorControls.Current;
+                var shared=SimulatorControls.Current;
                 menuInput.source.calibration=shared.calibration;menuInput.source.backend=shared.backend;
             }
             if (menuInput.source != null)
                 menuInput.source.Mode = Store.Data.controlMode == 0 ? DrivingInputMode.Keyboard
                     : Store.Data.controlMode == 1 ? DrivingInputMode.Auto : DrivingInputMode.MOZA;
         }
+        private void ApplyAudioSettings()
+        {
+            GameAudioLevels.Apply(Store.Data);
+            panel.ApplyFeedbackVolume();
+            var audio = vehicleStop != null ? vehicleStop.vehicle.GetComponentInChildren<BuggyEngineAudio>() : null;
+            if (audio != null) audio.UserVolume = Store.Data.engineVolume;
+        }
         private string InputStatus()
         {
             var source = menuInput.source;
-            if (source == null) return "Управление с клавиатуры";
-            string selected = source.Mode == DrivingInputMode.Keyboard || source.Selected.ToString() == "Keyboard"
-                ? "Клавиатура" : source.Raw.Connected
+            if (source == null) return "Источник MOZA недоступен.";
+            string selected = source.Mode == DrivingInputMode.Keyboard
+                ? "MOZA не выбран" : source.Raw.Connected
                     ? source.backend == MozaBackend.SoftwareSimulator ? "Программный источник MOZA" : "MOZA"
-                    : "MOZA не подключён — меню доступно с клавиатуры";
+                    : "MOZA не подключён";
             return "Текущий источник: " + selected;
         }
         private void CloseSettings()
@@ -226,14 +259,16 @@ namespace TerraDrive.Game
             {
                 int index = i;
                 int number = menuInput.Buttons[i];
-                var option = Option(actions[i], () => Capture(index), "Enter — назначить, ← — очистить",
+                var caption = HardwareControlLabels.Join("  ·  ", HardwareControlLabels.Action(menuInput.Buttons[4], "назначить"),
+                    HardwareControlLabels.Action(menuInput.Buttons[2], "очистить"));
+                var option = Option(actions[i], () => Capture(index), caption,
                     number == 0 ? "НЕ НАЗНАЧЕНО" : "#" + number);
                 option.adjust = n => { if (n < 0) SetBinding(index, 0); };
                 options[i] = option;
             }
             options[6] = Option("Назад", () => { Store.Save(); ShowSettings(); });
             panel.Show("Кнопки руля", "TERRA DRIVE / MOZA", "Номера зависят от модели и прошивки руля.", options,
-                "Выберите Auto или MOZA в настройках управления. Enter — назначить; ← — очистить.", layout: MenuLayout.Bindings);
+                "Назначение доступно с источником «Авто» или MOZA.", layout: MenuLayout.Bindings);
         }
         private void Capture(int index)
         {
@@ -244,7 +279,8 @@ namespace TerraDrive.Game
             }
             bindingCapture = index;
             menuInput.Capturing = true;
-            panel.SetHelp("Нажмите кнопку руля для действия «" + actions[index] + "». Esc — отмена.");
+            panel.SetHelp(HardwareControlLabels.Join("  ·  ", "Нажмите кнопку руля для действия «" + actions[index] + "».",
+                HardwareControlLabels.Action(menuInput.Buttons[5], "отмена")));
         }
         private void BindPressed(int number) { if (bindingCapture >= 0) SetBinding(bindingCapture, number); }
         private void SetBinding(int index, int number)
@@ -385,6 +421,7 @@ namespace TerraDrive.Game
                 case Screen.Finish: if (State == FlowState.Finished) ShowLevels(); break;
                 case Screen.Message: ShowScreen(messageParent); break;
                 case Screen.Quit: ShowMain(); break;
+                case Screen.ResetAudio: ShowSettings(9); break;
             }
         }
         private void ShowScreen(Screen target)

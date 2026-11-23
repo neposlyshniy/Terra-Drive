@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TerraDrive.Game;
 using UnityEngine;
 
 namespace TerraDrive.Environment
@@ -33,6 +34,7 @@ namespace TerraDrive.Environment
         private readonly float[] targets = new float[BedCount];
         private readonly float[] pitchWeights = new float[BedCount];
         private readonly AudioSource[] splashVoices = new AudioSource[3];
+        private readonly float[] splashGains = new float[3];
         private readonly AudioSource[] beds = new AudioSource[BedCount];
         private readonly System.Random variation = new();
         private WheelSurfaceResponse provider;
@@ -243,14 +245,16 @@ namespace TerraDrive.Environment
             if (clips == null || clips.Length == 0) return;
             int variant = variation.Next(clips.Length);
             if (variant == previous && clips.Length > 1) variant = (variant + 1) % clips.Length;
-            foreach (var source in splashVoices)
+            for (int i = 0; i < splashVoices.Length; i++)
             {
+                var source = splashVoices[i];
                 if (source.isPlaying) continue;
                 var clip = clips[variant];
                 if (clip == null) return;
                 source.clip = clip;
                 source.transform.position = splash.position;
-                source.volume = library.splashGain * splash.gain;
+                splashGains[i] = library.splashGain * splash.gain;
+                source.volume = splashGains[i] * GameAudioLevels.Surface;
                 source.pitch = splash.pitch * (.93f + .14f * (float)variation.NextDouble());
                 source.Play();
                 previous = variant;
@@ -270,12 +274,15 @@ namespace TerraDrive.Environment
             float attack = 1f - Mathf.Exp(-Time.unscaledDeltaTime / .095f);
             float release = 1f - Mathf.Exp(-Time.unscaledDeltaTime / .16f);
             bool paused = Time.timeScale <= 0f;
+            float category = GameAudioLevels.Surface;
+            for (int i = 0; i < splashVoices.Length; i++)
+                if (splashVoices[i].isPlaying) splashVoices[i].volume = splashGains[i] * category;
             for (int i = 0; i < beds.Length; i++)
             {
                 var audio = beds[i];
                 if (audio.clip == null) continue;
                 float level = paused ? 0f : targets[i];
-                float target = Mathf.Clamp01(level) * library.rollingGain;
+                float target = Mathf.Clamp01(level) * library.rollingGain * category;
                 if (target > PlayThreshold && !audio.isPlaying)
                 {
                     audio.timeSamples = variation.Next(Mathf.Max(1, audio.clip.samples));
