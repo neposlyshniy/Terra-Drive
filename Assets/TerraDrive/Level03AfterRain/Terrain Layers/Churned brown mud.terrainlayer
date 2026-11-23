@@ -9,7 +9,7 @@ TerrainLayer:
   m_Name: Churned brown mud
   m_DiffuseTexture: {fileID: 2800000, guid: c770e0b9a45fd294898a16e1dd7f4147, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 78df8a373e32c094fae197fa4925241a, type: 3}
-  m_MaskMapTexture: {fileID: 0}
+  m_MaskMapTexture: {fileID: 2800000, guid: 4c531e5ea608f7c4f92e9a2cb51c5fda, type: 3}
   m_TileSize: {x: 4.1, y: 4.1}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}

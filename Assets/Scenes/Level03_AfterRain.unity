@@ -14,19 +14,19 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  m_FogMode: 3
+  m_Fog: 1
+  m_FogColor: {r: 0.59, g: 0.615, b: 0.637, a: 1}
+  m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 0
-  m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
-  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
-  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_LinearFogStart: 47
+  m_LinearFogEnd: 315
+  m_AmbientSkyColor: {r: 0.54, g: 0.56, b: 0.59, a: 1}
+  m_AmbientEquatorColor: {r: 0.287, g: 0.308, b: 0.325, a: 1}
+  m_AmbientGroundColor: {r: 0.135, g: 0.143, b: 0.128, a: 1}
   m_AmbientIntensity: 1
-  m_AmbientMode: 0
+  m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: e7a6c6531c2d8704c8047ef28ba2422a, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -35,7 +35,7 @@ RenderSettings:
   m_DefaultReflectionMode: 0
   m_DefaultReflectionResolution: 128
   m_ReflectionBounces: 1
-  m_ReflectionIntensity: 1
+  m_ReflectionIntensity: 0.88
   m_CustomReflection: {fileID: 0}
   m_Sun: {fileID: 2064562776}
   m_UseRadianceAmbientProbe: 0
@@ -71448,8 +71448,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 1.15
+  m_Color: {r: 0.94, g: 0.967, b: 1, a: 1}
+  m_Intensity: .70
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -71458,7 +71458,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 1
+    m_Strength: .56
     m_Bias: 0.05
     m_NormalBias: 0.4
     m_NearPlane: 0.2
@@ -87839,7 +87839,7 @@ GameObject:
   - component: {fileID: 302083198}
   - component: {fileID: 302083197}
   m_Layer: 0
-  m_Name: After Rain - rainfall and surface impacts
+  m_Name: After Rain - canopy drips
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -87856,13 +87856,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8541828ba90878544a286eb9dbcbbba6, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Level03.AfterRainWeather
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Level03.AfterRainCanopyDrips
   view: {fileID: 489958851}
-  vehicle: {fileID: 1790360901}
-  puddles: {fileID: 1588701389}
-  intensity: 0.66
-  shelterCenter: {x: 0, y: 0.6, z: 0.05}
-  shelterHalfSize: {x: 1.05, y: 1.05, z: 1.55}
+  water: {fileID: 2011967168}
 --- !u!23 &302083198
 MeshRenderer:
   m_ObjectHideFlags: 0

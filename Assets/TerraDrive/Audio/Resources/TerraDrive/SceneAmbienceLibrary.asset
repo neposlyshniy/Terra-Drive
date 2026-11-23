@@ -63,21 +63,15 @@ MonoBehaviour:
       range: 50
   - sceneName: Level03_AfterRain
     layers:
-    - label: Rain dripping through leaves
-      clip: {fileID: 8300000, guid: dd4cd7c0c469dd347bce44b68e07a678, type: 3}
-      gain: 0.15
-      variation: 0.19
-      position: {x: 0, y: 0, z: 0}
-      range: 0
     - label: Wind in wet trees
       clip: {fileID: 8300000, guid: b24558433ea16df48b43dfbcf15ab79d, type: 3}
-      gain: 0.078
-      variation: 0.26
+      gain: 0.132
+      variation: 0.22
       position: {x: 0, y: 0, z: 0}
       range: 0
-    - label: Distant birds
-      clip: {fileID: 8300000, guid: 27e11c988d3a8b54685e5eac82a130e3, type: 3}
-      gain: 0.047
-      variation: 0.28
+    - label: Canopy drips and occasional birds
+      clip: {fileID: 8300000, guid: 56d97d0747dd78b46bea3f619fa41d2b, type: 3}
+      gain: 0.19
+      variation: 0.13
       position: {x: 0, y: 0, z: 0}
       range: 0
