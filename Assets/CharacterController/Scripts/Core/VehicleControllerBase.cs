@@ -120,6 +120,18 @@ namespace MotionCore.Vehicle.Core
         public float NormalizedSpeed => Mathf.Clamp01(Mathf.Abs(ForwardSpeed) * 3.6f / Mathf.Max(maxSpeedKph, 1f));
         public bool IsGrounded { get; private set; }
         public int GroundedWheelCount { get; private set; }
+        public bool TryGetSteeringWheels(out WheelCollider left, out WheelCollider right)
+        {
+            foreach (var axle in axles)
+            {
+                if (!axle.steering) continue;
+                left = axle.leftWheel;
+                right = axle.rightWheel;
+                return left != null && right != null;
+            }
+            left = right = null;
+            return false;
+        }
         public bool IsDrifting { get; protected set; }
 
         protected virtual void Awake()

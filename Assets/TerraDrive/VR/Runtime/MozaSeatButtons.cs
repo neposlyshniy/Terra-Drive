@@ -40,7 +40,7 @@ namespace TerraDrive.VR
             if(s.Revision!=revision){revision=s.Revision;Revalidate();}
             if(!s.Valid(out var error)){Error=error;Revalidate();return;}
             Error=null;
-            if(source==null||seat==null||!Application.isFocused||!source.TryGetButtons(out var frame))
+            if(source==null||seat==null||!Application.isFocused||!source.UseHardwareMenu||!source.TryGetButtons(out var frame))
             {Revalidate();previous=default;return;}
             if(needsRelease)
             {
@@ -52,17 +52,17 @@ namespace TerraDrive.VR
             bool driving=flow!=null&&flow.State==GameFlow.FlowState.Driving;
             if(!ConsumedSeatInput&&driving&&source.vehicleInput!=null&&!source.vehicleInput.ControlsLocked)
             {
-                if(Press(s.ignition))source.vehicleInput.TryToggleIgnition();
-                if(Press(s.recenter))seat.xrMode.RecenterSeatedView();
-                if(Press(s.pause)){flow.Pause();previous=frame;return;}
+                if(Press(s.pause)){ConsumedSeatInput=true;flow.Pause();previous=frame;return;}
+                if(source.AllowsHardwareDriving&&Press(s.ignition))source.vehicleInput.TryToggleIgnition();
+                if(source.AllowsHardwareDriving&&Press(s.recenter))seat.xrMode.RecenterSeatedView();
             }
             else if(!ConsumedSeatInput&&Press(s.pause)&&flow!=null&&!flow.mainMenu)
-            {flow.Handle(MenuAction.Back);previous=frame;return;}
+            {ConsumedSeatInput=true;flow.Handle(MenuAction.Back);previous=frame;return;}
             var numbers=new[]{s.seatToggle,s.menu[0],s.menu[1],s.menu[2],s.menu[3],s.seatUp,s.seatDown,s.menu[4],s.seatReset,s.menu[5]};
             for(int i=0;i<numbers.Length;i++)
             {
                 bool held=frame.Held(numbers[i]),pressed=Press(numbers[i]);
-                if(pressed&&(ConsumedSeatInput||i==0&&driving))
+                if(pressed&&(ConsumedSeatInput||i==0&&driving&&source.AllowsHardwareDriving))
                 {seat.Execute(actions[i]);ConsumedSeatInput|=seat.IsAdjusting;}
                 if(!held)heldSeconds[i]=0;
                 else

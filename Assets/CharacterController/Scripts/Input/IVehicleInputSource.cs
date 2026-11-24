@@ -7,4 +7,10 @@ namespace MotionCore.Vehicle.Input
     {
         CarInput ReadVehicleInput(CarInput keyboard);
     }
+
+    public interface IVehicleInputRouting
+    {
+        bool AllowsKeyboardDriving { get; }
+        bool AllowsHardwareDriving { get; }
+    }
 }

@@ -43,7 +43,7 @@ namespace TerraDrive.Input
             float.IsFinite(speed)&&float.IsFinite(throttle)&&float.IsFinite(brake)&&speed<=s.stoppedKph&&throttle<=s.releasedThrottle&&brake>=s.requiredBrake;
         void Update()
         {
-            if(!T16000MInput.IsConnected||!Application.isFocused||car==null||!input.isActiveAndEnabled||input.ControlsLocked||Time.timeScale<=0)
+            if(!T16000MInput.IsConnected||!Application.isFocused||car==null||!input.isActiveAndEnabled||!input.AllowsHardwareDriving||input.ControlsLocked||Time.timeScale<=0)
             {Disarm();return;}
             var s=SimulatorControls.Current;
             if(!s.Valid(out var error)){Disarm();Status=error;return;}

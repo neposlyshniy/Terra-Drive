@@ -23,6 +23,9 @@ namespace TerraDrive.Game
         public FlowState State { get; private set; }
         public GameSave Store { get; private set; }
         public int CurrentLevel { get; private set; }
+        public bool DrivingOutputsAllowed => initialized && State == FlowState.Driving && !SceneTransfer.Busy &&
+            vehicleStop != null && !vehicleStop.input.ControlsLocked && menuInput.source.DrivingFault == null &&
+            !view.TrackingRecoveryRequired && !view.IsTransitioning && view.LiveTrackingAvailable;
         private Screen screen, settingsParent, messageParent;
         private int bindingCapture = -1, settingsTab;
         private bool initialized, stopReported;
@@ -39,12 +42,13 @@ namespace TerraDrive.Game
             panel.BackRequested += PanelBack;
             panel.ConfigureScene(mainMenu, view.desktopCamera.transform);
             panel.ConfigureFeedback(transform);
+            menuInput.source.ProtectDriving = !mainMenu;
             menuInput.Configure(PlayerPrefs.HasKey("TerraDrive.SimulatorControls.v1."+GameSave.ActiveProfile) ? null : Store.Data.menuButtons);
             ApplySettings();
             State = mainMenu ? FlowState.MainMenu : FlowState.Driving;
             SceneAmbience.Attach(this);
             if (mainMenu) ShowMain();
-            else { panel.UseCockpitMaterial(); panel.Hide(); }
+            else { panel.UseCockpitMaterial(); panel.Hide(); MozaForceFeedback.Attach(this); }
             initialized = true;
             if (mainMenu) FadeIn();
             // The existing XR owner completes its own initialization first.
@@ -52,7 +56,11 @@ namespace TerraDrive.Game
             yield return null;
             while (view.IsTransitioning) yield return null;
             if (SceneTransfer.PreferredView.HasValue && view.ActiveMode != SceneTransfer.PreferredView.Value)
+            {
+                if (!mainMenu && SceneTransfer.PreferredView == VehicleXRMode.ViewMode.VirtualReality)
+                    view.RequireTrackingRecovery();
                 view.RequestMode(SceneTransfer.PreferredView.Value);
+            }
         }
 
         public void ReloadProfile(string profile)
@@ -239,10 +247,20 @@ namespace TerraDrive.Game
         {
             var source = menuInput.source;
             if (source == null) return "Источник MOZA недоступен.";
-            string selected = source.Mode == DrivingInputMode.Keyboard
-                ? "MOZA не выбран" : source.Raw.Connected
-                    ? source.backend == MozaBackend.SoftwareSimulator ? "Программный источник MOZA" : "MOZA"
-                    : "MOZA не подключён";
+            string selected = source.Selected switch
+            {
+                DrivingInputSource.Keyboard => "клавиатура",
+                DrivingInputSource.MOZA when source.backend == MozaBackend.SoftwareSimulator => "эмуляция MOZA",
+                DrivingInputSource.MOZA => "MOZA",
+                _ => "нет управления"
+            };
+            if (source.DrivingFault != null)
+                selected += " · автомобиль удерживается";
+            else if (source.WaitingForRelease && source.Selected != DrivingInputSource.None)
+                selected += " · отпустите педали и центрируйте руль";
+            if (source.Mode != DrivingInputMode.Keyboard)
+                selected += (source.WheelAvailable ? " · MOZA подключён" : " · MOZA недоступен") +
+                    (source.JoystickAvailable ? " · Thrustmaster подключён" : " · Thrustmaster недоступен");
             return "Текущий источник: " + selected;
         }
         private void CloseSettings()
@@ -301,7 +319,7 @@ namespace TerraDrive.Game
 
         public void Pause()
         {
-            if (vehicleStop == null || !vehicleStop.Begin()) return;
+            if (State != FlowState.Driving || vehicleStop == null || !vehicleStop.Begin()) return;
             State = FlowState.Pausing;
             stopReported = false;
             PlaceAtView();
@@ -311,18 +329,34 @@ namespace TerraDrive.Game
         private void ShowPause()
         {
             screen = Screen.Pause;
-            bool ready = vehicleStop.Stopped;
+            bool stopped = vehicleStop.Stopped;
+            var source = menuInput.source;
+            bool ready = stopped && CanResume();
+            string help = view.TrackingRecoveryRequired ? "Потерян VR-трекинг. Восстановите подключение шлема." :
+                source.DrivingFault != null ? source.DrivingFault + (ready ? " Можно продолжить." : " Отпустите педали и верните оси в центр.") :
+                stopped ? "" : "Плавное торможение…";
             panel.Show("ПАУЗА", "", "", new[]
             {
                 Option("ПРОДОЛЖИТЬ", Resume, enabled: ready, icon: MenuIcon.Play),
                 Option("НАСТРОЙКИ", () => Settings(Screen.Pause), icon: MenuIcon.Gear),
-                Option("ПЕРЕЗАПУСТИТЬ", () => Load(gameObject.scene.path), enabled: ready, icon: MenuIcon.Restart),
-                Option("В ГЛАВНОЕ МЕНЮ", () => Load(catalog.mainMenuScene), enabled: ready, icon: MenuIcon.Home)
-            }, ready ? "" : "Плавное торможение…", layout: MenuLayout.Buttons);
+                Option("ПЕРЕЗАПУСТИТЬ", () => Load(gameObject.scene.path), enabled: stopped, icon: MenuIcon.Restart),
+                Option("В ГЛАВНОЕ МЕНЮ", () => Load(catalog.mainMenuScene), enabled: stopped, icon: MenuIcon.Home)
+            }, help, layout: MenuLayout.Buttons);
+            lastCanResume = ready;
+            lastPauseHadTrackingLoss = view.TrackingRecoveryRequired;
+            lastPauseFault = source.DrivingFault;
+            lastPauseView = view.ActiveMode;
         }
+        private bool lastCanResume;
+        private bool lastPauseHadTrackingLoss;
+        private string lastPauseFault;
+        private VehicleXRMode.ViewMode lastPauseView;
+        private bool CanResume() => !view.TrackingRecoveryRequired && !view.IsTransitioning &&
+            view.LiveTrackingAvailable && (menuInput.source.DrivingFault == null || menuInput.source.ReadyAfterFault());
         public void Resume()
         {
-            if (State != FlowState.Paused || !vehicleStop.Stopped) return;
+            if (State != FlowState.Paused || !vehicleStop.Stopped || !CanResume()) return;
+            if (menuInput.source.DrivingFault != null) menuInput.source.AcknowledgeDrivingFault();
             vehicleStop.Resume();
             State = FlowState.Driving;
             panel.Hide();
@@ -357,6 +391,19 @@ namespace TerraDrive.Game
         }
         private void Update()
         {
+            if (initialized && State == FlowState.Driving && (menuInput.source.DrivingFault != null || view.TrackingRecoveryRequired))
+            {
+                var seat = view.GetComponent<DriverSeatAdjustment>();
+                if (seat != null && seat.IsAdjusting) seat.Cancel();
+                Pause();
+            }
+            if (initialized && State == FlowState.Paused && screen == Screen.Pause &&
+                (lastCanResume != CanResume() || view.TrackingRecoveryRequired != lastPauseHadTrackingLoss ||
+                menuInput.source.DrivingFault != lastPauseFault || view.ActiveMode != lastPauseView))
+            {
+                if (view.ActiveMode != lastPauseView) PlaceAtView();
+                ShowPause();
+            }
             if (initialized && screen == Screen.Settings && settingsTab == 1 && Time.unscaledTime >= statusAfter)
             {
                 statusAfter = Time.unscaledTime + .5f;

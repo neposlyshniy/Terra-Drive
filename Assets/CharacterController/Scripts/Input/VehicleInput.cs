@@ -27,6 +27,8 @@ namespace MotionCore.Vehicle.Input
         private bool waitForRelease;
         private CarInput lockedCommand;
         public bool HasSelectedSource => source != null;
+        public bool AllowsKeyboardDriving => source is not IVehicleInputRouting routing || routing.AllowsKeyboardDriving;
+        public bool AllowsHardwareDriving => source is IVehicleInputRouting routing && routing.AllowsHardwareDriving;
         public bool ControlsLocked => controlLock != null || waitForRelease;
         public bool HasControlLock(object owner) => ReferenceEquals(controlLock, owner);
         public bool TryLockControls(object owner) => TryLockControls(owner, ParkedInput());
@@ -89,7 +91,7 @@ namespace MotionCore.Vehicle.Input
 
             bool canOperatePowertrain = !ControlsLocked;
             vehicle.SetInput(SelectCommand());
-            if (canOperatePowertrain && readKeyboard && vehicle is BasicCarController buggy)
+            if (canOperatePowertrain && readKeyboard && AllowsKeyboardDriving && vehicle is BasicCarController buggy)
                 ReadPowertrainKeys(buggy);
         }
 

@@ -127,6 +127,7 @@ namespace TerraDrive.Input.Moza.Editor
             try
             {
                 var car = router.vehicleInput.GetComponent<MotionCore.Vehicle.Controllers.BasicCarController>();
+                var flow = Object.FindFirstObjectByType<TerraDrive.Game.GameFlow>();
                 switch (stage++)
                 {
                     case 0:
@@ -154,30 +155,38 @@ namespace TerraDrive.Input.Moza.Editor
                             car.CurrentInput.Brake > 0.1f && !car.CurrentInput.Handbrake);
                         router.simulatedConnected = false; Delay(0.3); break;
                     case 7:
-                        Check("disconnect clears gas and steer, held keyboard is gated", router.Selected == DrivingInputSource.Keyboard && router.WaitingForRelease && car.CurrentInput.Throttle == 0 && car.CurrentInput.Steer == 0);
-                        Keys(); Delay(0.3); break;
+                        Check("disconnect clears gas, starts automatic braking and gates held keyboard",
+                            router.Selected == DrivingInputSource.Keyboard && router.WaitingForRelease && car.CurrentInput.Throttle == 0 &&
+                            flow.State != TerraDrive.Game.GameFlow.FlowState.Driving);
+                        Keys(); Delay(0.9); break;
                     case 8:
-                        Keys(Key.W); Delay(0.3); break;
+                        Check("releasing controls does not resume automatically", flow.State == TerraDrive.Game.GameFlow.FlowState.Paused);
+                        flow.Resume(); Delay(0.3); break;
                     case 9:
-                        Check("keyboard returns after release", car.CurrentInput.Throttle == 1);
-                        router.Mode = DrivingInputMode.MOZA; Delay(0.3); break;
+                        Keys(Key.W); Delay(0.3); break;
                     case 10:
-                        Check("explicit MOZA without device cannot use keyboard gas", router.Selected == DrivingInputSource.None && car.CurrentInput.Throttle == 0);
-                        Keys(); router.simulatedConnected = true; router.simulatedThrottle = router.simulatedBrake = router.simulatedSteering = router.simulatedHandbrake = 0; Delay(0.4); break;
+                        Check("keyboard returns after explicit resume and release", car.CurrentInput.Throttle == 1);
+                        router.Mode = DrivingInputMode.MOZA; Delay(0.3); break;
                     case 11:
-                        router.simulatedThrottle = 0.7f; router.simulatedSteering = -0.4f; Delay(0.3); break;
+                        Check("explicit MOZA without device cannot use keyboard gas", router.Selected == DrivingInputSource.None && car.CurrentInput.Throttle == 0);
+                        Keys(); router.simulatedConnected = true; router.simulatedThrottle = router.simulatedBrake = router.simulatedSteering = router.simulatedHandbrake = 0; Delay(0.8); break;
                     case 12:
+                        flow.Resume(); Delay(0.3); break;
+                    case 13:
+                        router.simulatedThrottle = 0.7f; router.simulatedSteering = -0.4f; Delay(0.3); break;
+                    case 14:
                         Check("simulated connected wheel drives commands", car.CurrentInput.Throttle > 0.6f && car.CurrentInput.Steer < -0.3f);
                         router.freezeSimulator = true; Delay(0.6); break;
-                    case 13:
-                        Check("frozen sample expires before physics input", car.CurrentInput.Throttle == 0 && car.CurrentInput.Steer == 0 && router.Selected == DrivingInputSource.None);
+                    case 15:
+                        Check("frozen sample expires before physics input", car.CurrentInput.Throttle == 0 && router.Selected == DrivingInputSource.None &&
+                            flow.State != TerraDrive.Game.GameFlow.FlowState.Driving);
                         router.freezeSimulator = false; router.simulatedThrottle = router.simulatedSteering = 0; Delay(0.3); break;
-                    case 14:
+                    case 16:
                         var go = new GameObject("TEMP duplicate MOZA selector — no SDK"); go.SetActive(false);
                         var duplicate = go.AddComponent<MozaDrivingInput>(); duplicate.vehicleInput = router.vehicleInput; duplicate.backend = MozaBackend.SoftwareSimulator; go.SetActive(true);
                         Check("duplicate selector rejected", !duplicate.OwnsInput && router.OwnsInput && !string.IsNullOrEmpty(duplicate.Error)); Object.DestroyImmediate(go);
                         router.Mode = DrivingInputMode.Keyboard; router.backend = MozaBackend.WindowsSdk; Delay(0.3); break;
-                    case 15:
+                    case 17:
                         Check("Keyboard closes simulated session", router.DeviceState == MozaDeviceState.Stopped && router.Selected == DrivingInputSource.Keyboard);
 #if UNITY_EDITOR_WIN
                         Check("native install count remains zero", NativeMozaSdkApi.InstallCalls == 0 && !WindowsMozaDevice.HasOwner);

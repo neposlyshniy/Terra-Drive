@@ -37,6 +37,55 @@ namespace TerraDrive.Input.Moza
         private bool installed, disposed;
         private long sequence;
         private bool wasConnected;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        private ETConstantForce force;
+        private double renewAt;
+
+        internal bool WriteForce(IntPtr window, int magnitude, double now)
+        {
+            if (api is not NativeMozaSdkApi || !IsStarted || State != MozaDeviceState.Connected || window == IntPtr.Zero)
+                return false;
+            try
+            {
+                if (force == null)
+                {
+                    var error = ERRORCODE.NORMAL;
+                    force = mozaAPI.mozaAPI.createWheelbaseETConstantForce(window, ref error);
+                    if (force == null || error != ERRORCODE.NORMAL) { StopForce(); return false; }
+                    force.setDuration(150);
+                    force.setAttackTime(0);
+                    force.setFadeTime(25);
+                    renewAt = now;
+                }
+                force.setMagnitude(magnitude);
+                if (now >= renewAt)
+                {
+                    force.start();
+                    renewAt = now + .08;
+                }
+                return true;
+            }
+            catch (Exception e)
+            {
+                StopForce();
+                Error = "MOZA force feedback: " + e.Message;
+                return false;
+            }
+        }
+
+        internal void StopForce()
+        {
+            var effect = force;
+            force = null;
+            if (effect == null) return;
+            try { effect.stop(); }
+            catch (Exception)
+            {
+                try { mozaAPI.mozaAPI.stopForceFeedback(); }
+                catch (Exception e) { Error = "MOZA effect stop: " + e.Message; }
+            }
+        }
+#endif
         public float SteeringAngleDegrees { get; private set; } = float.NaN;
         public float SteeringRangeDegrees { get; private set; } = float.NaN;
         public bool UsingAngleNormalization { get; private set; }
@@ -137,6 +186,9 @@ namespace TerraDrive.Input.Moza
         public void Dispose()
         {
             if (disposed) return;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            StopForce();
+#endif
             disposed = true;
             wasConnected = false; UsingAngleNormalization = false;
             SteeringAngleDegrees = SteeringRangeDegrees = float.NaN;

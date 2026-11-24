@@ -1,14 +1,16 @@
 using System;
 using MotionCore.Vehicle.Core;
 using MotionCore.Vehicle.Input;
+using TerraDrive.Hardware;
 using TerraDrive.Motion;
+using ThrustmasterT16000M;
 using UnityEngine;
 
 namespace TerraDrive.Input.Moza
 {
     [DefaultExecutionOrder(-400)]
     [DisallowMultipleComponent]
-    public sealed class MozaDrivingInput : MonoBehaviour, IVehicleInputSource
+    public sealed class MozaDrivingInput : MonoBehaviour, IVehicleInputSource, IVehicleInputRouting
     {
         public VehicleInput vehicleInput;
         [SerializeField] private DrivingInputMode mode = DrivingInputMode.Keyboard;
@@ -27,11 +29,41 @@ namespace TerraDrive.Input.Moza
             return OwnsInput && mode != DrivingInputMode.Keyboard && !paused && !editorPaused && calibration != null
                 && frame.Fresh(MotionClock.Now, calibration.staleAfterSeconds);
         }
-        public DrivingInputMode Mode { get => mode; set { if (mode == value) return; mode = value; selector.Reset(); latest = default; if (mode == DrivingInputMode.Keyboard) StopDevice(); } }
+        public DrivingInputMode Mode
+        {
+            get => mode;
+            set
+            {
+                if (mode == value) return;
+                mode = value;
+                selector.Reset();
+                latest = default;
+                if (mode == DrivingInputMode.Keyboard)
+                {
+                    wheelUsed = joystickUsed = false;
+                    StopDevice();
+                }
+            }
+        }
         public DrivingInputSource Selected => selector.Selected;
         public bool WaitingForRelease => selector.WaitingForRelease;
         public CarInput Command { get; private set; }
         public MozaSample Raw => latest;
+        public bool WheelAvailable => calibration != null && latest.Fresh(MotionClock.Now, calibration.staleAfterSeconds);
+        public bool JoystickAvailable => T16000MInput.IsConnected && float.IsFinite(T16000MInput.LongitudinalRaw);
+        public bool AllowsKeyboardDriving => Selected == DrivingInputSource.Keyboard && !WaitingForRelease && DrivingFault == null;
+        public bool AllowsHardwareDriving => Selected == DrivingInputSource.MOZA && !WaitingForRelease && DrivingFault == null && WheelAvailable;
+        public bool UseHardwareMenu => WheelAvailable && mode != DrivingInputMode.Keyboard &&
+            (mode == DrivingInputMode.MOZA || !joystickUsed || JoystickAvailable);
+        public string DrivingFault { get; private set; }
+        internal bool ProtectDriving { get; set; }
+        public bool PhysicalControlsReady => AllowsHardwareDriving && JoystickAvailable && backend == MozaBackend.WindowsSdk;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        internal bool WriteForce(System.IntPtr window, int magnitude, double now) =>
+            AllowsHardwareDriving && device is WindowsMozaDevice windows && windows.WriteForce(window, magnitude, now);
+        internal void StopForce() { if (device is WindowsMozaDevice windows) windows.StopForce(); }
+#endif
+        private bool wheelUsed, joystickUsed;
         public string SteeringStatus
         {
             get
@@ -94,6 +126,11 @@ namespace TerraDrive.Input.Moza
                 sim.ButtonsLow = simulatedButtonsLow; sim.ButtonsHigh = simulatedButtonsHigh;
             }
             latest = device?.Poll(MotionClock.Now) ?? default;
+            if (device != null && !device.IsStarted)
+            {
+                StopDevice();
+                startFault = true;
+            }
         }
 
         private IMozaInputDevice CreateDevice()
@@ -111,10 +148,43 @@ namespace TerraDrive.Input.Moza
         {
             if (!OwnsInput || !isActiveAndEnabled || paused || editorPaused || Time.timeScale <= 0 || !configured || mode != appliedMode || backend != appliedBackend)
             { Command = default; return Command; }
-            var command = selector.Select(mode, keyboard, latest, MotionClock.Now, calibration);
+            bool wheel = mode != DrivingInputMode.Keyboard && WheelAvailable;
+            bool joystick = JoystickAvailable;
+            if (ProtectDriving && mode != DrivingInputMode.Keyboard)
+            {
+                if (!wheel && (wheelUsed || mode == DrivingInputMode.MOZA))
+                    DrivingFault ??= "Потерян сигнал руля или педалей MOZA.";
+                else if (wheelUsed && joystickUsed && !joystick)
+                    DrivingFault ??= "Потерян сигнал джойстика Thrustmaster.";
+            }
+            bool fallback = mode == DrivingInputMode.Auto && (!wheel || joystickUsed && !joystick);
+            var routedMode = fallback ? DrivingInputMode.Keyboard : mode;
+            var command = selector.Select(routedMode, keyboard, latest, MotionClock.Now, calibration);
+            if (ProtectDriving && AllowsHardwareDriving)
+            {
+                wheelUsed = true;
+                joystickUsed |= joystick;
+            }
             command.Handbrake = false; // Driver handbrake removed; internal parking locks remain.
-            Command = command;
+            Command = DrivingFault == null ? command : default;
             return Command;
+        }
+        public bool ReadyAfterFault()
+        {
+            if (Selected == DrivingInputSource.Keyboard)
+                return mode != DrivingInputMode.MOZA && DrivingInputSelector.Released(vehicleInput.ReadKeyboardOnly());
+            if (Selected != DrivingInputSource.MOZA || !WheelAvailable || !DrivingInputSelector.Released(calibration.Map(latest)))
+                return false;
+            if (!JoystickAvailable) return !joystickUsed;
+            var controls = SimulatorControls.Current;
+            return Mathf.Abs(T16000MInput.LongitudinalRaw) <= controls.axisCenter;
+        }
+
+        public void AcknowledgeDrivingFault()
+        {
+            DrivingFault = null;
+            wheelUsed = Selected == DrivingInputSource.MOZA;
+            selector.Reset();
         }
         public void RetryDevice() { StopDevice(); startFault = false; lastDeviceError = null; selector.Reset(); }
         private void StopDevice()

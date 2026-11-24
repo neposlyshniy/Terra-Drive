@@ -47,7 +47,7 @@ namespace TerraDrive.VR
             if (SafelyStopped) { if (quietSince < 0) quietSince = MotionClock.Now; } else quietSince = -1;
             if (IsAdjusting && (!SafelyStopped || !vehicleInput.HasControlLock(this)))
             { Cancel(); Status = "Настройка закрыта: автомобиль движется или блокировка потеряна."; }
-            var keyboard = Keyboard.current;
+            var keyboard = vehicleInput != null && vehicleInput.AllowsHardwareDriving ? null : Keyboard.current;
             if (keyboard != null)
             {
                 if (keyboard.f6Key.wasPressedThisFrame) Execute(SeatAdjustmentAction.Toggle);

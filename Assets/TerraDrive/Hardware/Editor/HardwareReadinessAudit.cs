@@ -23,7 +23,7 @@ namespace TerraDrive.Hardware.Editor
     public static class HardwareReadinessAudit
     {
         public const string Results = "Library/HardwareAudit-20261117";
-        public static readonly string[] Scenes = {"Assets/Scenes/Level01_ForestValley.unity", "Assets/Scenes/Level02_MountainPass.unity"};
+        public static readonly string[] Scenes = {"Assets/Scenes/Level01_ForestValley.unity", "Assets/Scenes/Level02_MountainPass.unity", "Assets/Scenes/Level03_AfterRain.unity"};
         public static string Save(string name, object result)
         { Directory.CreateDirectory(Results);string json=JsonConvert.SerializeObject(result,Formatting.Indented);File.WriteAllText(Results+"/"+name+".json",json);return json; }
 

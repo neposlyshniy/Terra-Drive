@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using _4DOF;
+using TerraDrive.Game;
 using TerraDrive.Motion;
 using UnityEngine;
 namespace TerraDrive.Hardware
@@ -24,10 +25,19 @@ namespace TerraDrive.Hardware
         MotionTelemetrySender sender;
         Mutex hardwareLease;
         bool hardware;
+        GameFlow flow;
         static XDOFTelemetryAdapter owner;
         static MotionTelemetrySender closingWriter;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOwner()=>owner=null;
+        void Awake()
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                flow = root.GetComponentInChildren<GameFlow>();
+                if (flow != null) break;
+            }
+        }
         public bool StartDiagnostic(string privateChannel)
         {
             // Factory validates a private GUID before any memory or thread is opened.
@@ -39,6 +49,8 @@ namespace TerraDrive.Hardware
             if(!hardwareOutputEnabled||!formatAndUnitsConfirmed||!profileAndSignsConfirmed||!dataLossResponseConfirmed||
                 string.IsNullOrWhiteSpace(confirmedXDofVersion)||string.IsNullOrWhiteSpace(confirmedProfile))
             {Status="Hardware blocked: enable and confirm X-DOF format, profile and data-loss policy first";return false;}
+            if (flow == null || !flow.DrivingOutputsAllowed || !flow.menuInput.source.PhysicalControlsReady)
+            {Status="Hardware blocked: active route and live physical controls required";return false;}
             if(sender!=null||owner!=null||closingWriter?.WorkerAlive==true){Status="Another writer/session is active";return false;}
             try
             {
@@ -61,7 +73,8 @@ namespace TerraDrive.Hardware
         bool TryFrame(out MotionFrame frame)
         {
             frame=source!=null?source.Snapshot:default;
-            return Application.isFocused&&Time.timeScale>0&&source!=null&&source.isActiveAndEnabled&&
+            return Application.isFocused&&Time.timeScale>0&&flow!=null&&flow.DrivingOutputsAllowed&&
+                (!hardware || flow.menuInput.source.PhysicalControlsReady) && source!=null&&source.isActiveAndEnabled&&
                 VehicleMotionTelemetry.ActiveSource==source&&frame.IsFreshAt(MotionClock.Now,source.staleAfterSeconds);
         }
         void Publish(MotionFrame frame)

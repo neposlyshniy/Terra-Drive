@@ -17,7 +17,7 @@ namespace TerraDrive.Game
         {
             if (Busy || !Application.CanStreamedLevelBeLoaded(scene)) return;
             Busy = true;
-            PreferredView = view.ActiveMode;
+            PreferredView = view.TrackingRecoveryRequired ? VehicleXRMode.ViewMode.VirtualReality : view.ActiveMode;
             StartCoroutine(Transition(scene, view, panel));
         }
         private IEnumerator Transition(string scene, VehicleXRMode view, MenuPanel panel)

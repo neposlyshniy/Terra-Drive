@@ -29,6 +29,7 @@ namespace TerraDrive.Game
         private readonly bool[] wasHeld = new bool[4];
         private bool suppressUntilRelease;
         private bool wheelNeedsRelease = true;
+        private bool usingWheel;
 
         public void Configure(int[] saved)
         {
@@ -51,8 +52,16 @@ namespace TerraDrive.Game
             var shared=TerraDrive.Hardware.SimulatorControls.Current;
             if(controlsRevision!=shared.Revision) Configure(null);
             if(seat!=null&&seat.IsAdjusting || seatButtons!=null&&seatButtons.ConsumedSeatInput) { fresh=false; wheelNeedsRelease=true; suppressUntilRelease=true; return; }
+            bool useWheel = source != null && source.UseHardwareMenu;
+            if (useWheel != usingWheel)
+            {
+                usingWheel = useWheel;
+                fresh = false;
+                wheelNeedsRelease = suppressUntilRelease = true;
+                Array.Clear(wasHeld, 0, wasHeld.Length);
+            }
             MozaButtonFrame frame = default;
-            bool wheelFresh = source != null && source.TryGetButtons(out frame);
+            bool wheelFresh = useWheel && source.TryGetButtons(out frame);
             if (!wheelFresh) { frame = default; fresh = false; wheelNeedsRelease = true; }
             if (wheelFresh && wheelNeedsRelease)
             {
@@ -64,7 +73,7 @@ namespace TerraDrive.Game
             }
             if (wheelFresh && !fresh) { previous = frame; fresh = true; }
             bool newWheelFrame = wheelFresh && frame.Sequence != previous.Sequence;
-            var keyboard = Keyboard.current;
+            var keyboard = useWheel ? null : Keyboard.current;
             bool any = false;
             for (int i = 0; i < 6; i++) any |= frame.Held(Buttons[i]) || Held(keyboard, i);
             if (suppressUntilRelease)

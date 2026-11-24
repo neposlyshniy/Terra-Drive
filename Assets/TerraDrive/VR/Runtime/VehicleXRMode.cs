@@ -46,6 +46,11 @@ namespace TerraDrive.VR
         public bool IsTransitioning { get; private set; }
         public string Status { get; private set; } = "Desktop";
         public bool IsCalibrated { get; private set; }
+        public bool TrackingRecoveryRequired { get; private set; }
+        public bool LiveTrackingAvailable => ActiveMode != ViewMode.VirtualReality || liveTracking;
+        private bool liveTracking;
+        private float trackingMissingSince = -1f;
+        private float retryTrackingAt;
 
         private AudioListener desktopListener, xrListener;
         private bool originalDesktopEnabled, originalFollowEnabled, originalListenerEnabled;
@@ -107,6 +112,7 @@ namespace TerraDrive.VR
 
         private void Update()
         {
+            MonitorTracking();
             var keyboard = Keyboard.current;
             if (keyboard != null && !IsTransitioning)
             {
@@ -127,9 +133,48 @@ namespace TerraDrive.VR
             }
         }
 
+        private void MonitorTracking()
+        {
+            if (IsTransitioning) return;
+            float now = Time.realtimeSinceStartup;
+            if (ActiveMode == ViewMode.VirtualReality)
+            {
+                SubsystemManager.GetSubsystems(displays);
+                bool displayRunning = displays.Exists(display => display.running);
+                liveTracking = displayRunning && HasHeadPose();
+                if (liveTracking)
+                {
+                    trackingMissingSince = -1f;
+                    if (TrackingRecoveryRequired) Status = "OpenXR — трекинг восстановлен";
+                    TrackingRecoveryRequired = false;
+                    return;
+                }
+                if (trackingMissingSince < 0f) trackingMissingSince = now;
+                if (now - trackingMissingSince < .25f) return;
+                RequireTrackingRecovery();
+                Status = "OpenXR — потерян трекинг";
+                if (displayRunning && now - trackingMissingSince < 5f) return;
+                FailXR("OpenXR — ожидание подключения шлема");
+                retryTrackingAt = now + 2f;
+            }
+            if (TrackingRecoveryRequired && ActiveMode == ViewMode.Desktop && Application.isFocused && now >= retryTrackingAt)
+            {
+                retryTrackingAt = now + 5f;
+                RequestMode(ViewMode.VirtualReality);
+            }
+        }
+
+        internal void RequireTrackingRecovery()
+        {
+            if (TrackingRecoveryRequired) return;
+            TrackingRecoveryRequired = true;
+            retryTrackingAt = Time.realtimeSinceStartup + 5f;
+        }
+
         public void RequestMode(ViewMode mode)
         {
             if (!Application.isPlaying || !isActiveAndEnabled || IsTransitioning) return;
+            if (TrackingRecoveryRequired && mode != ViewMode.VirtualReality) return;
             transition = StartCoroutine(ChangeMode(mode));
         }
 
@@ -203,6 +248,9 @@ namespace TerraDrive.VR
                     CalibrateOrigin();
                     ShowXRView(true);
                     ActiveMode = ViewMode.VirtualReality;
+                    liveTracking = true;
+                    trackingMissingSince = -1f;
+                    TrackingRecoveryRequired = false;
                     Status = "OpenXR";
                     yield break;
                 }
