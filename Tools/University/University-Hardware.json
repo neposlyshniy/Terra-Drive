@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "controls": {
+    "useFileCalibration": false,
+    "menu": [5, 7, 8, 6, 1, 2],
+    "ignition": 36,
+    "pause": 38,
+    "seatToggle": 0,
+    "seatUp": 0,
+    "seatDown": 0,
+    "seatReset": 0,
+    "recenter": 0,
+    "axisCenter": 0.15,
+    "axisEngage": 0.65,
+    "invertLongitudinal": false,
+    "moza": {
+      "steeringLeft": -1.0,
+      "steeringCenter": 0.0,
+      "steeringRight": 1.0,
+      "steeringDeadZone": 0.02,
+      "steeringSensitivity": 1.0,
+      "invertSteering": false,
+      "throttle": { "minimum": 0.0, "maximum": 1.0, "invert": false, "deadZone": 0.03 },
+      "brake": { "minimum": 0.0, "maximum": 1.0, "invert": false, "deadZone": 0.03 }
+    }
+  },
+  "forceFeedback": {
+    "operatorApproved": false,
+    "maximumFraction": 0.01,
+    "invertPolarity": false
+  },
+  "motion": {
+    "transport": "2DOFMemoryDataGrabber",
+    "controller": "",
+    "softwareVersion": "",
+    "profile": "",
+    "operatorApproved": false,
+    "channelOrderUnitsAndSignsConfirmed": false,
+    "controllerLimitsConfirmed": false,
+    "dataLossAndNeutralConfirmed": false,
+    "emergencyStopConfirmed": false
+  }
+}

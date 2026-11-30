@@ -43,7 +43,7 @@ namespace TerraDrive.Game
             panel.ConfigureScene(mainMenu, view.desktopCamera.transform);
             panel.ConfigureFeedback(transform);
             menuInput.source.ProtectDriving = !mainMenu;
-            menuInput.Configure(PlayerPrefs.HasKey("TerraDrive.SimulatorControls.v1."+GameSave.ActiveProfile) ? null : Store.Data.menuButtons);
+            ConfigureMenuButtons();
             ApplySettings();
             State = mainMenu ? FlowState.MainMenu : FlowState.Driving;
             SceneAmbience.Attach(this);
@@ -67,9 +67,16 @@ namespace TerraDrive.Game
         {
             GameSave.ActiveProfile = profile;
             Store = new GameSave(profile);
-            menuInput.Configure(PlayerPrefs.HasKey("TerraDrive.SimulatorControls.v1."+GameSave.ActiveProfile) ? null : Store.Data.menuButtons);
+            ConfigureMenuButtons();
             ApplySettings();
             if (mainMenu) ShowMain();
+        }
+
+        private void ConfigureMenuButtons()
+        {
+            _ = SimulatorControls.Current;
+            menuInput.Configure(UniversityStation.UsesFileCalibration ||
+                PlayerPrefs.HasKey("TerraDrive.SimulatorControls.v1." + GameSave.ActiveProfile) ? null : Store.Data.menuButtons);
         }
 
         public void Handle(MenuAction action)

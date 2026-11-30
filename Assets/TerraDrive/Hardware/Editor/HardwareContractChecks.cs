@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Threading;
 using UnityEditor;
@@ -70,6 +71,37 @@ namespace TerraDrive.Hardware.Editor
                 api.Data.throttle=32767;api.Data.brake=-32768;var sample=device.Poll(11.2);Check("two pedals need no clutch device",sample.Throttle==1&&sample.Brake==0);
             }
             Check("native MOZA SDK never installed",NativeMozaSdkApi.InstallCalls==0);
+            var station = UnityEngine.JsonUtility.FromJson<UniversityStationProfile>(
+                File.ReadAllText("Tools/University/University-Hardware.json"));
+            Check("shipped profile cannot arm either output", station.schema == 1 &&
+                !station.motion.IsApproved && !station.forceFeedback.IsApproved);
+            var controls = UnityEngine.ScriptableObject.CreateInstance<SimulatorControls>();
+            station.controls.useFileCalibration = true;
+            Check("stand calibration accepted using runtime validator",
+                station.ApplyControls(controls,out _) && controls.calibration.Validate(out _));
+            int firstButton = controls.menu[0];
+            station.controls.menu[0] = station.controls.menu[1];
+            Check("invalid mapping rejected without changing the running controls",
+                !station.ApplyControls(controls,out _) && controls.menu[0] == firstButton);
+            UnityEngine.Object.DestroyImmediate(controls);
+            var approvals = new StationMotion
+            {
+                transport = MotionTelemetrySender.MapName,
+                controller = "QA controller", softwareVersion = "QA version", profile = "QA profile",
+                operatorApproved = true, channelOrderUnitsAndSignsConfirmed = true, controllerLimitsConfirmed = true,
+                dataLossAndNeutralConfirmed = true, emergencyStopConfirmed = true
+            };
+            Check("legacy transport requires a complete stand approval", approvals.IsApproved);
+            approvals.emergencyStopConfirmed = false;
+            Check("missing emergency stop confirmation blocks legacy output", !approvals.IsApproved);
+            approvals.emergencyStopConfirmed = true;
+            approvals.transport = "undocumented protocol";
+            Check("an unsupported platform transport cannot be armed", !approvals.IsApproved);
+            Check("FFB rejects invalid or excessive limits and requires approval",
+                !new StationForceFeedback { operatorApproved = true, maximumFraction = float.NaN }.IsApproved &&
+                !new StationForceFeedback { operatorApproved = true, maximumFraction = .11f }.IsApproved &&
+                !new StationForceFeedback { maximumFraction = .01f }.IsApproved &&
+                new StationForceFeedback { operatorApproved = true, maximumFraction = .01f }.IsApproved);
             return HardwareReadinessAudit.Save("hardware-contract-checks",new{status="PASS",checks,privateChannels=channels,actualXDOFChannelOpened=false,realHardwareTested=false});
         }
         private static void Wait(Func<bool> done)

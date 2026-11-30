@@ -24,19 +24,38 @@ namespace TerraDrive.Hardware.Editor
     public static class SimulatorPreparationChecks
     {
         public const string Profile="QA_ControlsPreparation_v1",Dir="Library/ControlsPreparation";
-        public static void BuildWindows()
+        public static void BuildWindows() => BuildWindowsAt("Builds/HardwareValidation/Windows");
+
+        public static void BuildUniversity()
         {
-            const string folder = "Builds/HardwareValidation/Windows";
+            const string folder = "Builds/University";
+            BuildWindowsAt(folder);
+            foreach (var path in Directory.GetFiles("Tools/University"))
+            {
+                var target = Path.Combine(folder, Path.GetFileName(path));
+                // Preserve any operator's calibration file on subsequent builds.
+                if (Path.GetFileName(path) == "University-Hardware.json" && File.Exists(target)) continue;
+                File.Copy(path, target, overwrite: true);
+            }
+            Debug.Log("Terra Drive University package ready at " + Path.GetFullPath(folder));
+        }
+
+        private static void BuildWindowsAt(string folder)
+        {
+            string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
+            if (!HardwareReadinessAudit.Scenes.All(scenes.Contains) || !scenes.Contains("Assets/Scenes/MainMenu.unity"))
+                throw new InvalidOperationException("Windows build needs MainMenu and all three routes.");
             Directory.CreateDirectory(folder);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
+                scenes = scenes,
                 locationPathName = folder + "/Terra Drive.exe",
                 target = BuildTarget.StandaloneWindows64
             });
             if (report == null || report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
                 throw new InvalidOperationException("Windows hardware validation build: " + (report?.summary.result.ToString() ?? "see Unity build log"));
-            foreach (var file in new[] { "MOZA_SDK.dll", "MOZA_API_C.dll", "MOZA_API_CSharp.dll" })
+            foreach (var file in new[] { "MOZA_SDK.dll", "MOZA_API_C.dll", "MOZA_API_CSharp.dll",
+                "4DOF.dll", "ThrustmasterT16000M.dll", "UnityOpenXR.dll", "openxr_loader.dll" })
                 if (!Directory.EnumerateFiles(folder, file, SearchOption.AllDirectories).Any())
                     throw new FileNotFoundException("Windows build lacks " + file);
             Debug.Log("Terra Drive Windows hardware validation: build and MOZA DLL checks passed.");

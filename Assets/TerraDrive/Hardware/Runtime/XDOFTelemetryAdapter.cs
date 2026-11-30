@@ -46,6 +46,8 @@ namespace TerraDrive.Hardware
         }
         public bool StartHardware()
         {
+            if (Application.platform != RuntimePlatform.WindowsPlayer)
+            { Status = "Hardware output is only available in Windows Player."; return false; }
             if(!hardwareOutputEnabled||!formatAndUnitsConfirmed||!profileAndSignsConfirmed||!dataLossResponseConfirmed||
                 string.IsNullOrWhiteSpace(confirmedXDofVersion)||string.IsNullOrWhiteSpace(confirmedProfile))
             {Status="Hardware blocked: enable and confirm X-DOF format, profile and data-loss policy first";return false;}
@@ -89,11 +91,18 @@ namespace TerraDrive.Hardware
             if(hardware&&(!hardwareOutputEnabled||!formatAndUnitsConfirmed||!profileAndSignsConfirmed||!dataLossResponseConfirmed))
             {StopOutput();Status="Hardware authorization removed";return;}
             if(!TryFrame(out var frame)){StopOutput();Status="Stopped: missing, paused, stale or unfocused source";return;}
-            if(!sender.IsSending){Status="Writer stopped: "+sender.LastError;return;}
+            if(!sender.IsSending)
+            {
+                string error = sender.LastError;
+                StopOutput();
+                Status = "Writer stopped: " + error;
+                return;
+            }
             if(frame.Sequence!=SourceSequence)Publish(frame);
         }
         public void StopOutput()
         {
+            hardwareOutputEnabled=false;
             sender?.Dispose();
             if(sender?.WorkerAlive==true){closingWriter=sender;Status="Writer is still closing; new sessions are blocked";return;}
             closingWriter=null;sender=null;hardware=false;SourceSequence=0;

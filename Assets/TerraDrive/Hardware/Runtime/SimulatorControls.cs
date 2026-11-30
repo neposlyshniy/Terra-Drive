@@ -44,6 +44,7 @@ namespace TerraDrive.Hardware
                     if(template!=null&&template.Valid(out _))JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(template),current);
                     else { Destroy(current); current=CreateInstance<SimulatorControls>(); }
                 }
+                UniversityStation.ApplyCalibration(current);
                 return current;
             }
         }
