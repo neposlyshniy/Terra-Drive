@@ -30,12 +30,12 @@ namespace TerraDrive.Hardware.Editor
         {
             const string folder = "Builds/University";
             BuildWindowsAt(folder);
-            foreach (var path in Directory.GetFiles("Tools/University"))
+            foreach (var fileName in new[] { "README-UNIVERSITY.md", "University-Hardware.json" })
             {
-                var target = Path.Combine(folder, Path.GetFileName(path));
+                var target = Path.Combine(folder, fileName);
                 // Preserve any operator's calibration file on subsequent builds.
-                if (Path.GetFileName(path) == "University-Hardware.json" && File.Exists(target)) continue;
-                File.Copy(path, target, overwrite: true);
+                if (fileName == "University-Hardware.json" && File.Exists(target)) continue;
+                File.Copy(Path.Combine("Tools/University", fileName), target, overwrite: true);
             }
             Debug.Log("Terra Drive University package ready at " + Path.GetFullPath(folder));
         }
@@ -90,8 +90,16 @@ namespace TerraDrive.Hardware.Editor
             InputSystem.RegisterLayout("{\"name\":\"TerraDriveAxisQA\",\"extend\":\"Joystick\"}",name:"TerraDriveAxisQA",matches:new InputDeviceMatcher().WithInterface("TerraDriveQA").WithProduct("T\\.16000M AXIS QA"));
             ConnectStick();
             checks.Clear();steps=new();Result="Running";Axis(.9f);Keys();
-            source.simulatedConnected=true;source.Mode=DrivingInputMode.MOZA;
+            source.simulatedConnected=false;source.Mode=DrivingInputMode.MOZA;
             Add(()=>Check("one shared source / vehicle / XR / flow",Object.FindObjectsByType<BasicCarController>(FindObjectsSortMode.None).Length==1&&Object.FindObjectsByType<GameFlow>(FindObjectsSortMode.None).Length==1&&Object.FindObjectsByType<VehicleXRMode>(FindObjectsSortMode.None).Length==1),1);
+            Add(()=>Check("explicit MOZA waits for its first snapshot without protective pause",flow.State==GameFlow.FlowState.Driving&&
+                source.DrivingFault==null&&source.Selected==DrivingInputSource.None&&car.CurrentInput.Throttle==0));
+            Add(()=>{source.simulatedConnected=true;source.simulatedSteering=.45f;Pedals(true,true);});
+            Add(()=>Check("held gas on first hardware snapshot cannot reach vehicle",source.WaitingForRelease&&car.CurrentInput.Throttle==0));
+            Add(()=>Pedals(true));
+            Add(()=>Check("released accelerator allows steering and held service brake without centering",source.AllowsHardwareDriving&&
+                car.CurrentInput.Steer>.4f&&car.CurrentInput.Brake>.95f&&car.CurrentInput.Throttle==0));
+            Add(()=>{source.simulatedSteering=0;Pedals();});
             Add(()=>Check("held axis on connection does not shift",car.Direction==DriveDirection.Neutral&&T16000MInput.IsConnected&&selector.RawAxis>.8f));
             Add(()=>Pedals(true));Add(()=>Axis(0));Add(()=>Axis(.9f));Add(()=>Check("N forward becomes F",car.Direction==DriveDirection.Forward));
             Add(()=>Axis(-.9f));Add(()=>Check("opposite excursion without centre cannot rearm",car.Direction==DriveDirection.Forward));
@@ -122,8 +130,15 @@ namespace TerraDrive.Hardware.Editor
             Add(()=>Button(38));Add(()=>{Check("SDK MENU opens pause",flow.State==GameFlow.FlowState.Pausing||flow.State==GameFlow.FlowState.Paused);Button(0);},1.5);
             Add(()=>Button(7));Add(()=>{Check("Dpad navigates actual pause rows",flow.panel.Selected==1);Button(0);});
             Add(()=>Button(1));Add(()=>{Check("A opens actual settings",flow.panel.Layout==MenuLayout.Settings);Button(0);volumeBefore=flow.Store.Data.masterVolume;});
+            Add(()=>Button(8));Add(()=>{Check("Left returns to the tabs without editing",flow.panel.Options[flow.panel.Selected].section&&flow.Store.Data.masterVolume==volumeBefore);Button(0);});
+            Add(()=>Button(7));Add(()=>{Check("Down switches to the controls tab",flow.panel.Options[flow.panel.Selected].title=="УПРАВЛЕНИЕ");Button(0);});
+            Add(()=>Button(5));Add(()=>Button(0));
+            Add(()=>Button(6));Add(()=>{Check("Right enters the settings column without editing",!flow.panel.Options[flow.panel.Selected].section&&flow.Store.Data.masterVolume==volumeBefore);Button(0);});
+            Add(()=>Button(1));Add(()=>{Check("A starts editing a setting",flow.panel.SettingsEditing);Button(0);});
             Add(()=>{Keys(Key.LeftArrow);Button(6);});
             Add(()=>{Keys();Button(0);Check("only the MOZA direction adjusts settings",flow.Store.Data.masterVolume>volumeBefore);});
+            Add(()=>Button(2));Add(()=>{Check("B saves the edited setting and returns to navigation",flow.panel.Layout==MenuLayout.Settings&&
+                !flow.panel.SettingsEditing&&new GameSave(Profile).Data.masterVolume>volumeBefore);Button(0);});
             Add(()=>Button(2));Add(()=>{Button(0);Check("B returns from settings to pause",flow.panel.Layout==MenuLayout.Buttons);});
             Add(()=>Button(2));Add(()=>{Button(0);Check("B returns from pause",flow.State==GameFlow.FlowState.Driving);},.4);
             Add(()=>Button(24));Add(()=>{Check("assignable ES button opens existing seat mode",seat.IsAdjusting);Button(0);});
@@ -135,7 +150,7 @@ namespace TerraDrive.Hardware.Editor
             Add(()=>Keys(Key.S));
             Add(()=>Keys(Key.S,Key.F));Add(()=>{Keys(Key.W);from=car.transform.position;},1.7);
             Add(()=>{moved=Vector3.Distance(car.transform.position,from);Check("unchanged buggy physically accelerates",moved>.1f&&car.SpeedKph>.1f);Axis(-.9f);},.25);
-            Add(()=>{Check("moving vehicle rejects shift",car.Direction==DriveDirection.Forward);Keys(Key.S);},1);
+            Add(()=>{Check("moving vehicle rejects shift",car.Direction==DriveDirection.Forward);Keys(Key.S);},2.5);
             Add(()=>{Keys();Axis(0);source.simulatedConnected=false;source.Mode=DrivingInputMode.Auto;});
             Add(()=>{Check("Auto finds keyboard without MOZA",source.AllowsKeyboardDriving);source.simulatedConnected=true;});
             Add(()=>Check("Auto finds MOZA and Thrustmaster",source.AllowsHardwareDriving&&source.JoystickAvailable));

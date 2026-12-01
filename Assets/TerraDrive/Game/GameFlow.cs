@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using MotionCore.Vehicle.Controllers;
 using TerraDrive.Hardware;
 using TerraDrive.Input.Moza;
@@ -13,6 +14,8 @@ namespace TerraDrive.Game
     {
         public enum FlowState { MainMenu, Driving, Pausing, Paused, Finishing, Finished, Loading }
         private enum Screen { Main, Levels, Settings, Bindings, Pause, Finish, Message, Quit, ResetAudio }
+        private enum SettingsTab { Audio, Controls, Graphics, VR }
+        private const int SettingsTabCount = 4;
         public bool mainMenu;
         public LevelCatalog catalog;
         public MenuPanel panel;
@@ -27,7 +30,10 @@ namespace TerraDrive.Game
             vehicleStop != null && !vehicleStop.input.ControlsLocked && menuInput.source.DrivingFault == null &&
             !view.TrackingRecoveryRequired && !view.IsTransitioning && view.LiveTrackingAvailable;
         private Screen screen, settingsParent, messageParent;
-        private int bindingCapture = -1, settingsTab;
+        private int bindingCapture = -1;
+        private SettingsTab settingsTab;
+        private readonly GameGraphics graphics = new();
+        private bool stereoSettings, shownStereoSettings;
         private bool initialized, stopReported;
         private const double FinishMenuDelay = 2.0;
         private double finishMenuReadyAt;
@@ -46,11 +52,16 @@ namespace TerraDrive.Game
             menuInput.Action += Handle;
             menuInput.ButtonPressed += BindPressed;
             panel.BackRequested += PanelBack;
+            panel.SelectedChanged += OnSettingsSelection;
+            panel.SettingsEditEnded += CommitSetting;
+            view.RenderingModeChanging += graphics.Restore;
+            view.RenderProfileReady += BeginGraphicsProfile;
             panel.ConfigureScene(mainMenu, view.desktopCamera.transform);
             panel.ConfigureFeedback(transform);
             menuInput.source.ProtectDriving = !mainMenu;
             ConfigureMenuButtons();
             ApplySettings();
+            BeginGraphicsProfile(view.ActiveMode != VehicleXRMode.ViewMode.Desktop);
             State = mainMenu ? FlowState.MainMenu : FlowState.Driving;
             SceneAmbience.Attach(this);
             if (mainMenu) ShowMain();
@@ -63,15 +74,14 @@ namespace TerraDrive.Game
             }
             initialized = true;
             if (mainMenu) FadeIn();
-            // The existing XR owner completes its own initialization first.
-            yield return null;
-            yield return null;
-            while (view.IsTransitioning) yield return null;
-            if (SceneTransfer.PreferredView.HasValue && view.ActiveMode != SceneTransfer.PreferredView.Value)
+            bool needsPreviousVr = SceneTransfer.PreferredView == VehicleXRMode.ViewMode.VirtualReality;
+            bool holdingForVr = needsPreviousVr && !mainMenu && vehicleStop.input.TryLockControls(this);
+            while (view.isActiveAndEnabled && !view.StartupComplete) yield return null;
+            if (holdingForVr) vehicleStop.input.UnlockControls(this);
+            if (needsPreviousVr && !mainMenu && view.ActiveMode != VehicleXRMode.ViewMode.VirtualReality)
             {
-                if (!mainMenu && SceneTransfer.PreferredView == VehicleXRMode.ViewMode.VirtualReality)
-                    view.RequireTrackingRecovery();
-                view.RequestMode(SceneTransfer.PreferredView.Value);
+                view.RequireTrackingRecovery();
+                Pause("OpenXR did not recover after the scene transition: " + view.Status);
             }
         }
 
@@ -98,7 +108,7 @@ namespace TerraDrive.Game
             {
                 var seat = view.GetComponent<DriverSeatAdjustment>();
                 if (seat != null && seat.IsAdjusting) return;
-                if (action == MenuAction.Back) Pause();
+                if (action == MenuAction.Back) Pause("Back / Escape");
                 return;
             }
             if (bindingCapture >= 0)
@@ -112,8 +122,11 @@ namespace TerraDrive.Game
                 case MenuAction.Down: panel.Move(1); break;
                 case MenuAction.Left:
                 case MenuAction.Right: panel.Adjust(action == MenuAction.Left ? -1 : 1); break;
-                case MenuAction.Submit: panel.Activate(panel.Selected); break;
-                case MenuAction.Back: Back(); break;
+                case MenuAction.Submit:
+                    panel.Activate(panel.Selected);
+                    if (screen == Screen.Settings) RefreshSettingsHelp();
+                    break;
+                case MenuAction.Back: if (!panel.EndSettingsEdit()) Back(); break;
             }
         }
 
@@ -172,22 +185,28 @@ namespace TerraDrive.Game
             else if (FinishOptionsAvailable) ShowFinish();
             else ShowPause();
         }
-        private void Settings(Screen parent) { settingsParent = parent; settingsTab = 0; ShowSettings(); }
-        private void ShowSettings(int selected = 3)
+        private void Settings(Screen parent) { settingsParent = parent; settingsTab = SettingsTab.Audio; ShowSettings(); }
+        private void OnSettingsSelection(int index)
+        {
+            if (screen != Screen.Settings || index >= SettingsTabCount || index == (int)settingsTab) return;
+            settingsTab = (SettingsTab)index;
+            ShowSettings(index);
+        }
+        private void ShowSettings(int selected = SettingsTabCount)
         {
             screen = Screen.Settings;
-            var options = new System.Collections.Generic.List<MenuOption>();
-            var titles = new[] { "ЗВУК", "УПРАВЛЕНИЕ", "VR" };
-            var icons = new[] { MenuIcon.Speaker, MenuIcon.Gamepad, MenuIcon.Headset };
-            for (int i = 0; i < 3; i++)
+            shownStereoSettings = stereoSettings;
+            var options = new List<MenuOption>();
+            var titles = new[] { "ЗВУК", "УПРАВЛЕНИЕ", "ГРАФИКА", "VR" };
+            var icons = new[] { MenuIcon.Speaker, MenuIcon.Gamepad, MenuIcon.Gear, MenuIcon.Headset };
+            for (int i = 0; i < SettingsTabCount; i++)
             {
                 int index = i;
-                var tab = Option(titles[i], () => { settingsTab = index; ShowSettings(); }, icon: icons[i]);
-                tab.section = true; tab.activeSection = settingsTab == i;
-                tab.adjust = n => { settingsTab = (index + n + 3) % 3; ShowSettings(); };
+                var tab = Option(titles[i], () => { settingsTab = (SettingsTab)index; ShowSettings(index); }, icon: icons[i]);
+                tab.section = true; tab.activeSection = (int)settingsTab == i;
                 options.Add(tab);
             }
-            if (settingsTab == 0)
+            if (settingsTab == SettingsTab.Audio)
             {
                 var data = Store.Data;
                 Volume("Общая громкость", data.masterVolume, value => data.masterVolume = value);
@@ -198,33 +217,115 @@ namespace TerraDrive.Game
                 Volume("Интерфейс", data.interfaceVolume, value => data.interfaceVolume = value);
                 options.Add(Option("Сбросить настройки звука", ConfirmAudioReset));
             }
-            else if (settingsTab == 1)
+            else if (settingsTab == SettingsTab.Controls)
             {
-                var mode = Option("Источник управления", () => ChangeMode(1),
-                    HardwareControlLabels.Action(menuInput.Buttons[4], "сменить источник"), ModeName(Store.Data.controlMode));
+                var mode = Option("Источник управления", null, value: ModeName(Store.Data.controlMode));
                 mode.adjust = ChangeMode;
                 options.Add(mode);
                 options.Add(Option("Кнопки меню MOZA", ShowBindings, "Назначить кнопки своего руля"));
             }
-            else options.Add(Option("Меню перед взглядом", () => { PlaceAtView(); panel.SetHelp("Положение панели обновлено."); }, "Изменяется только положение меню"));
-            string help = settingsTab == 1 ? InputStatus() : settingsTab == 0
-                ? HardwareControlLabels.Horizontal(menuInput.Buttons, "изменить громкость") : "";
-            panel.Show("НАСТРОЙКИ", "", "", options.ToArray(), help, selected, MenuLayout.Settings);
+            else if (settingsTab == SettingsTab.Graphics) AddGraphicsOptions(options);
+            else options.Add(Option("Меню перед взглядом", () =>
+            {
+                if (State == FlowState.Paused) PlacePauseAtView();
+                else PlaceAtView();
+                panel.SetHelp("Положение панели обновлено.");
+            }, "Изменяется только положение меню"));
+            panel.Show("НАСТРОЙКИ", "", "", options.ToArray(), "", selected, MenuLayout.Settings);
+            RefreshSettingsHelp();
 
             void Volume(string title, float volume, Action<float> apply)
             {
                 int index = options.Count;
                 var slider = Option(title, null, value: Mathf.RoundToInt(volume * 100f) + "%");
                 slider.progress = volume;
-                slider.adjust = change =>
+                slider.setProgress = value =>
                 {
-                    apply(Mathf.Clamp01(volume + change * .05f));
+                    apply(Mathf.Clamp01(value));
                     ApplyAudioSettings();
-                    Store.Save();
                     ShowSettings(index);
                 };
+                slider.adjust = change => slider.setProgress(volume + change * .05f);
                 options.Add(slider);
             }
+        }
+
+        private void AddGraphicsOptions(List<MenuOption> options)
+        {
+            var data = Store.Data.graphics;
+            var quality = new[] { "Низкое", "Среднее", "Высокое", "Ультра" };
+            Choice("Общее качество", data.preset, quality, selected =>
+            {
+                if (selected >= 0) data.SetPreset(selected, stereoSettings);
+                else Store.Data.graphics = new GameGraphicsSettings
+                {
+                    vsync = data.vsync, fps = data.fps,
+                    antialiasing = stereoSettings ? data.antialiasing : -1,
+                    renderScale = stereoSettings ? data.renderScale : -1
+                };
+            }, isPreset: true);
+            Choice("Качество теней", data.shadows, new[] { "512", "1024", "2048", "4096" }, n => data.shadows = n);
+            Choice("Дальность теней", data.shadowDistance, new[] { "20 м", "35 м", "50 м", "80 м" }, n => data.shadowDistance = n);
+            Choice("Качество текстур", data.textures, new[] { "25%", "50%", "100%" }, n => data.textures = n);
+            Choice("Сглаживание", data.antialiasing, new[] { "Выкл.", "MSAA ×2", "MSAA ×4" }, n => data.antialiasing = n, desktopOnly: true);
+            Choice("Дальность объектов", data.objectDistance, new[] { "55%", "80%", "100%", "125%" }, n => data.objectDistance = n);
+            Choice("Растительность", data.vegetation, quality, n => data.vegetation = n);
+            Choice("Масштаб рендеринга", data.renderScale, new[] { "65%", "80%", "100%", "120%" }, n => data.renderScale = n, desktopOnly: true);
+            Choice("Вертикальная синхронизация", data.vsync, new[] { "Выкл.", "Вкл." }, n => data.vsync = n, desktopOnly: true, isDisplay: true);
+            Choice("Лимит FPS", data.fps, new[] { "30", "60", "90", "120", "144", "Без лимита" }, n => data.fps = n,
+                desktopOnly: true, isDisplay: true, caption: "Действует при выключенной VSync");
+            options.Add(Option("Сбросить настройки графики", () =>
+            {
+                Store.Data.graphics = new GameGraphicsSettings();
+                graphics.Apply(Store.Data.graphics);
+                Store.Save();
+                ShowSettings(panel.Selected);
+            }));
+
+            void Choice(string title, int current, string[] values, Action<int> set, bool desktopOnly = false,
+                bool isPreset = false, bool isDisplay = false, string caption = "")
+            {
+                bool enabled = !stereoSettings || !desktopOnly;
+                var label = !enabled ? "Профиль VR" : current == -2 ? "Свои настройки" :
+                    GameGraphicsSettings.Value(current, values, "По умолчанию");
+                var option = Option(title, null, !enabled ? "" : caption, label, enabled);
+                int row = options.Count;
+                if (enabled)
+                    option.adjust = direction =>
+                    {
+                        int count = values.Length + 1;
+                        int next = (Mathf.Max(-1, current) + 1 + direction + count) % count - 1;
+                        set(next);
+                        if (!isPreset && !isDisplay) data.preset = -2;
+                        graphics.Apply(Store.Data.graphics);
+                        ShowSettings(row);
+                    };
+                options.Add(option);
+            }
+        }
+
+        private void RefreshSettingsHelp()
+        {
+            if (panel.SettingsEditing)
+            {
+                string back = HardwareControlLabels.Action(menuInput.Buttons[5], "сохранить и выйти");
+                panel.SetHelp("РЕДАКТИРОВАНИЕ  ·  Влево / вправо — изменить  ·  " +
+                    (string.IsNullOrEmpty(back) ? "Назад — сохранить" : back));
+                return;
+            }
+            if (settingsTab == SettingsTab.Controls)
+            {
+                panel.SetHelp(InputStatus());
+                return;
+            }
+            panel.SetHelp("");
+        }
+
+        private void CommitSetting()
+        {
+            Store.Save();
+            if (settingsTab == SettingsTab.Controls) ApplyInputSettings();
+            RefreshSettingsHelp();
         }
         private void ConfirmAudioReset()
         {
@@ -232,20 +333,25 @@ namespace TerraDrive.Game
             panel.Show("СБРОСИТЬ ЗВУК?", "", "Все уровни громкости вернутся к исходным значениям.", new[]
             {
                 Option("СБРОСИТЬ", () => { Store.ResetAudio(); ApplyAudioSettings(); ShowSettings(); }, icon: MenuIcon.Check),
-                Option("ОТМЕНА", () => ShowSettings(9), icon: MenuIcon.Cross)
+                Option("ОТМЕНА", () => ShowSettings(SettingsTabCount + 6), icon: MenuIcon.Cross)
             }, "", 1, MenuLayout.Dialog);
         }
         private static string ModeName(int mode) => mode == 0 ? "Клавиатура" : mode == 1 ? "Авто" : "MOZA";
-        private void RefreshSettings(int row) => ShowSettings(3 + row);
         private void ChangeMode(int change)
         {
             Store.Data.controlMode = (Store.Data.controlMode + change + 3) % 3;
-            ApplySettings();
-            RefreshSettings(0);
+            Store.Data.controlModeExplicit = true;
+            // Apply after leaving edit, so switching away from MOZA cannot swallow the confirming B/A.
+            ShowSettings(SettingsTabCount);
         }
         public void ApplySettings()
         {
             ApplyAudioSettings();
+            ApplyInputSettings();
+            graphics.Apply(Store.Data.graphics);
+        }
+        private void ApplyInputSettings()
+        {
             if (menuInput.source != null)
             {
                 var shared=SimulatorControls.Current;
@@ -254,6 +360,11 @@ namespace TerraDrive.Game
             if (menuInput.source != null)
                 menuInput.source.Mode = Store.Data.controlMode == 0 ? DrivingInputMode.Keyboard
                     : Store.Data.controlMode == 1 ? DrivingInputMode.Auto : DrivingInputMode.MOZA;
+        }
+        private void BeginGraphicsProfile(bool stereo)
+        {
+            stereoSettings = stereo;
+            graphics.Begin(gameObject.scene, stereo ? view.xrCamera : view.desktopCamera, stereo, Store.Data.graphics);
         }
         private void ApplyAudioSettings()
         {
@@ -276,7 +387,7 @@ namespace TerraDrive.Game
             if (source.DrivingFault != null)
                 selected += " · автомобиль удерживается";
             else if (source.WaitingForRelease && source.Selected != DrivingInputSource.None)
-                selected += " · отпустите педали и центрируйте руль";
+                selected += " · отпустите газ для переключения источника";
             if (source.Mode != DrivingInputMode.Keyboard)
                 selected += (source.WheelAvailable ? " · MOZA подключён" : " · MOZA недоступен") +
                     (source.JoystickAvailable ? " · Thrustmaster подключён" : " · Thrustmaster недоступен");
@@ -296,11 +407,9 @@ namespace TerraDrive.Game
             {
                 int index = i;
                 int number = menuInput.Buttons[i];
-                var caption = HardwareControlLabels.Join("  ·  ", HardwareControlLabels.Action(menuInput.Buttons[4], "назначить"),
-                    HardwareControlLabels.Action(menuInput.Buttons[2], "очистить"));
+                var caption = HardwareControlLabels.Action(menuInput.Buttons[4], "редактировать");
                 var option = Option(actions[i], () => Capture(index), caption,
                     number == 0 ? "НЕ НАЗНАЧЕНО" : "#" + number);
-                option.adjust = n => { if (n < 0) SetBinding(index, 0); };
                 options[i] = option;
             }
             options[6] = Option("Назад", () => { Store.Save(); ShowSettings(); });
@@ -317,9 +426,15 @@ namespace TerraDrive.Game
             bindingCapture = index;
             menuInput.Capturing = true;
             panel.SetHelp(HardwareControlLabels.Join("  ·  ", "Нажмите кнопку руля для действия «" + actions[index] + "».",
+                HardwareControlLabels.Action(menuInput.Buttons[2], "очистить"),
                 HardwareControlLabels.Action(menuInput.Buttons[5], "отмена")));
         }
-        private void BindPressed(int number) { if (bindingCapture >= 0) SetBinding(bindingCapture, number); }
+        private void BindPressed(int number)
+        {
+            if (bindingCapture < 0) return;
+            if (number == menuInput.Buttons[5]) { Handle(MenuAction.Back); return; }
+            SetBinding(bindingCapture, number == menuInput.Buttons[2] ? 0 : number);
+        }
         private void SetBinding(int index, int number)
         {
             for (int i = 0; i < 6; i++)
@@ -336,49 +451,115 @@ namespace TerraDrive.Game
             for (int i = 0; i < index; i++) panel.Move(1, false);
         }
 
-        public void Pause()
+        public void Pause(string reason = "Pause requested")
         {
             if (State != FlowState.Driving || vehicleStop == null || !vehicleStop.Begin()) return;
-            State = FlowState.Pausing;
-            stopReported = false;
-            PlaceAtView();
+            UniversityStation.Note("Pause: " + reason);
+            State = FlowState.Paused;
+            pauseRequiresSafeStop = view.TrackingRecoveryRequired || menuInput.source.DrivingFault != null;
             ShowPause();
-            FadeIn();
+            PlacePauseAtView();
         }
         private void ShowPause()
         {
             screen = Screen.Pause;
-            bool stopped = vehicleStop.Stopped;
             var source = menuInput.source;
-            bool ready = stopped && CanResume();
+            bool ready = CanResume();
             string help = view.TrackingRecoveryRequired ? "Потерян VR-трекинг. Восстановите подключение шлема." :
-                source.DrivingFault != null ? source.DrivingFault + (ready ? " Можно продолжить." : " Отпустите педали и верните оси в центр.") :
-                stopped ? "" : "Плавное торможение…";
+                pauseRequiresSafeStop && !vehicleStop.Stopped ? "Для продолжения после потери управления дождитесь остановки." :
+                source.DrivingFault != null ? source.DrivingFault + (ready ? " Можно продолжить." : " Отпустите газ и верните джойстик в центр.") : "";
             panel.Show("ПАУЗА", "", "", new[]
             {
                 Option("ПРОДОЛЖИТЬ", Resume, enabled: ready, icon: MenuIcon.Play),
                 Option("НАСТРОЙКИ", () => Settings(Screen.Pause), icon: MenuIcon.Gear),
-                Option("ПЕРЕЗАПУСТИТЬ", () => Load(gameObject.scene.path), enabled: stopped, icon: MenuIcon.Restart),
-                Option("В ГЛАВНОЕ МЕНЮ", () => Load(catalog.mainMenuScene), enabled: stopped, icon: MenuIcon.Home)
-            }, help, layout: MenuLayout.Buttons);
+                Option("ПЕРЕЗАПУСТИТЬ", () => Load(gameObject.scene.path), icon: MenuIcon.Restart),
+                Option("В ГЛАВНОЕ МЕНЮ", () => Load(catalog.mainMenuScene), icon: MenuIcon.Home)
+            }, help, layout: MenuLayout.Buttons, centerButtonStack: true);
             lastCanResume = ready;
             lastPauseHadTrackingLoss = view.TrackingRecoveryRequired;
             lastPauseFault = source.DrivingFault;
-            lastPauseView = view.ActiveMode;
         }
         private bool lastCanResume;
         private bool lastPauseHadTrackingLoss;
+        private bool pauseRequiresSafeStop;
         private string lastPauseFault;
-        private VehicleXRMode.ViewMode lastPauseView;
+        private Camera pauseCamera;
+        private Transform pauseOriginalParent;
+        private Vector3 pauseSeatOffset;
         private bool CanResume() => !view.TrackingRecoveryRequired && !view.IsTransitioning &&
-            view.LiveTrackingAvailable && (menuInput.source.DrivingFault == null || menuInput.source.ReadyAfterFault());
+            view.LiveTrackingAvailable && (!pauseRequiresSafeStop || vehicleStop.Stopped) &&
+            (menuInput.source.DrivingFault == null || (vehicleStop.Stopped && menuInput.source.ReadyAfterFault()));
         public void Resume()
         {
-            if (State != FlowState.Paused || !vehicleStop.Stopped || !CanResume()) return;
+            if (State != FlowState.Paused || !CanResume()) return;
             if (menuInput.source.DrivingFault != null) menuInput.source.AcknowledgeDrivingFault();
             vehicleStop.Resume();
             State = FlowState.Driving;
+            UniversityStation.Note("Resume confirmed.");
             panel.Hide();
+            DetachPausePanel();
+        }
+
+        private Camera PauseViewCamera =>
+            view.ActiveMode == VehicleXRMode.ViewMode.Desktop ? view.desktopCamera : view.xrCamera;
+
+        private Transform PauseSeat => view.seatAnchor.seat != null ? view.seatAnchor.seat : view.seatAnchor.transform;
+
+        private void PlacePauseAtView()
+        {
+            var camera = PauseViewCamera;
+            if (pauseCamera == null) pauseOriginalParent = panel.transform.parent;
+            pauseCamera = camera;
+
+            if (camera == view.desktopCamera)
+            {
+                panel.transform.SetParent(camera.transform, false);
+            }
+            else
+            {
+                panel.transform.SetParent(null, true);
+                Vector3 look = camera.transform.forward;
+                Vector3 forward = Vector3.ProjectOnPlane(look, Vector3.up);
+                if (forward.sqrMagnitude < .01f) forward = Vector3.ProjectOnPlane(PauseSeat.forward, Vector3.up);
+                if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
+                forward.Normalize();
+                float distance = panel.theme.cockpitDistance;
+                float height = Mathf.Clamp(look.y / Mathf.Max(.1f, Vector3.Dot(look, forward)), -.45f, .45f) * distance;
+                Vector3 center = camera.transform.position + forward * distance + Vector3.up * height;
+                pauseSeatOffset = center - PauseSeat.position;
+                panel.transform.SetPositionAndRotation(center, Quaternion.LookRotation(forward, Vector3.up));
+            }
+            UpdatePausePlacement();
+        }
+
+        private void UpdatePausePlacement()
+        {
+            if (pauseCamera != view.desktopCamera)
+            {
+                panel.transform.position = PauseSeat.position + pauseSeatOffset;
+                return;
+            }
+            float distance = Mathf.Max(panel.theme.cockpitDistance, pauseCamera.nearClipPlane + .05f);
+            var center = pauseCamera.ViewportToWorldPoint(new Vector3(.5f, .5f, distance));
+            panel.transform.SetPositionAndRotation(center, pauseCamera.transform.rotation);
+            // Fit the existing pause header, buttons and settings to narrow monitor viewports.
+            float height = 2f * distance * Mathf.Tan(pauseCamera.fieldOfView * .5f * Mathf.Deg2Rad);
+            float fit = .94f * Mathf.Min(height / 1040f, height * pauseCamera.aspect / 1600f);
+            panel.transform.localScale = Vector3.one * Mathf.Min(panel.theme.worldScale, fit);
+        }
+
+        private void LateUpdate()
+        {
+            if (State != FlowState.Paused || view.IsTransitioning) return;
+            if (pauseCamera != PauseViewCamera) PlacePauseAtView();
+            else UpdatePausePlacement();
+        }
+
+        private void DetachPausePanel()
+        {
+            if (pauseCamera == null) return;
+            panel.transform.SetParent(pauseOriginalParent, true);
+            pauseCamera = null;
         }
         public bool CompleteLevel(TerraDrive.Environment.ForestRoute runOut = null, Transform stopTarget = null)
         {
@@ -408,7 +589,12 @@ namespace TerraDrive.Game
                 Option("ПОВТОРИТЬ МАРШРУТ", () => Load(gameObject.scene.path), enabled: ready, icon: MenuIcon.Restart),
                 Option("В ГЛАВНОЕ МЕНЮ", () => Load(catalog.mainMenuScene), enabled: ready, icon: MenuIcon.Home)
             }, ready ? "" : "Плавное торможение…", layout: MenuLayout.Finish);
-            panel.PlaceFinishAtView(view.ActiveMode == VehicleXRMode.ViewMode.Desktop ? view.desktopCamera : view.xrCamera);
+            PlaceFinish();
+        }
+        private void PlaceFinish()
+        {
+            bool cockpitView = view.ActiveMode != VehicleXRMode.ViewMode.Desktop;
+            panel.PlaceFinishAtView(cockpitView ? view.xrCamera : view.desktopCamera, cockpitView);
         }
         private void Update()
         {
@@ -416,27 +602,32 @@ namespace TerraDrive.Game
             {
                 var seat = view.GetComponent<DriverSeatAdjustment>();
                 if (seat != null && seat.IsAdjusting) seat.Cancel();
-                Pause();
+                Pause(menuInput.source.DrivingFault ?? "OpenXR tracking lost: " + view.Status);
             }
-            if (initialized && State == FlowState.Paused && screen == Screen.Pause &&
-                (lastCanResume != CanResume() || view.TrackingRecoveryRequired != lastPauseHadTrackingLoss ||
-                menuInput.source.DrivingFault != lastPauseFault || view.ActiveMode != lastPauseView))
+            if (initialized && State == FlowState.Paused)
             {
-                if (view.ActiveMode != lastPauseView) PlaceAtView();
-                ShowPause();
+                pauseRequiresSafeStop |= view.TrackingRecoveryRequired || menuInput.source.DrivingFault != null;
+                if (screen == Screen.Pause && (lastCanResume != CanResume() ||
+                    view.TrackingRecoveryRequired != lastPauseHadTrackingLoss || menuInput.source.DrivingFault != lastPauseFault))
+                    ShowPause();
             }
-            if (initialized && screen == Screen.Settings && settingsTab == 1 && Time.unscaledTime >= statusAfter)
+            if (initialized && screen == Screen.Settings && shownStereoSettings != stereoSettings && !view.IsTransitioning)
+            {
+                panel.EndSettingsEdit();
+                ShowSettings(panel.Selected);
+            }
+            if (initialized && screen == Screen.Settings && settingsTab == SettingsTab.Controls && !panel.SettingsEditing &&
+                Time.unscaledTime >= statusAfter)
             {
                 statusAfter = Time.unscaledTime + .5f;
                 panel.SetHelp(InputStatus());
             }
             if (initialized && screen == Screen.Finish && !finishMenuShownReady && FinishOptionsAvailable)
                 ShowFinish();
+            if (initialized && screen == Screen.Finish && !view.IsTransitioning) PlaceFinish();
             if (!initialized || vehicleStop == null || stopReported || !vehicleStop.Stopped) return;
             stopReported = true;
-            if (State == FlowState.Pausing) State = FlowState.Paused;
             if (State == FlowState.Finishing) State = FlowState.Finished;
-            if (screen == Screen.Pause) ShowPause();
         }
         private void FadeIn()
         {
@@ -490,7 +681,7 @@ namespace TerraDrive.Game
                 case Screen.Finish: if (FinishOptionsAvailable) ShowLevels(); break;
                 case Screen.Message: ShowScreen(messageParent); break;
                 case Screen.Quit: ShowMain(); break;
-                case Screen.ResetAudio: ShowSettings(9); break;
+                case Screen.ResetAudio: ShowSettings(SettingsTabCount + 6); break;
             }
         }
         private void ShowScreen(Screen target)
@@ -506,7 +697,8 @@ namespace TerraDrive.Game
         }
         private void Load(string path)
         {
-            if (!mainMenu && !FinishOptionsAvailable && !vehicleStop.Stopped) return;
+            if (!mainMenu && State != FlowState.Paused && !FinishOptionsAvailable && !vehicleStop.Stopped) return;
+            if (State == FlowState.Paused) DetachPausePanel();
             Store.Save();
             State = FlowState.Loading;
             transfer.Load(path, view, panel);
@@ -515,10 +707,18 @@ namespace TerraDrive.Game
         private void OnApplicationQuit() { if (Store != null) Store.Save(); }
         private void OnDestroy()
         {
+            graphics.Restore();
+            if (view != null)
+            {
+                view.RenderingModeChanging -= graphics.Restore;
+                view.RenderProfileReady -= BeginGraphicsProfile;
+            }
             if (menuInput == null) return;
             menuInput.Action -= Handle;
             menuInput.ButtonPressed -= BindPressed;
             panel.BackRequested -= PanelBack;
+            panel.SelectedChanged -= OnSettingsSelection;
+            panel.SettingsEditEnded -= CommitSetting;
         }
     }
 }

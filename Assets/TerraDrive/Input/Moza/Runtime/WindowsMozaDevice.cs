@@ -89,6 +89,11 @@ namespace TerraDrive.Input.Moza
         public float SteeringAngleDegrees { get; private set; } = float.NaN;
         public float SteeringRangeDegrees { get; private set; } = float.NaN;
         public bool UsingAngleNormalization { get; private set; }
+        public short RawSteeringCount { get; private set; }
+        public short RawThrottleCount { get; private set; }
+        public short RawBrakeCount { get; private set; }
+        public string AxisCounts => State == MozaDeviceState.Connected
+            ? $"{RawSteeringCount}/{RawThrottleCount}/{RawBrakeCount}" : "unavailable";
         public string SteeringStatus => UsingAngleNormalization
             ? $"Angle {SteeringAngleDegrees:F1}°, range {SteeringRangeDegrees:F0}° (read only)"
             : "Signed HID axis fallback; physical angle/range not confirmed";
@@ -158,7 +163,13 @@ namespace TerraDrive.Input.Moza
                     if (data.leftRocker5_8.rockerDatas?.Length > 0) low |= RockerBits(data.leftRocker5_8.LastDir(), 5);
                     if (data.rightRocker9_12.rockerDatas?.Length > 0) low |= RockerBits(data.rightRocker9_12.LastDir(), 9);
                 }
-                Buttons = new MozaButtonFrame(low, high, sequence + 1, now, (data.buttons != null || hasHat) && error == ERRORCODE.NORMAL, pressedLow, pressedHigh);
+                // A collection-cycle overrun preserves the last good button frame until it expires.
+                // Consumers track its sequence, so lost events never replay as new presses.
+                if (error == ERRORCODE.NORMAL)
+                    Buttons = new MozaButtonFrame(low, high, sequence + 1, now, data.buttons != null || hasHat, pressedLow, pressedHigh);
+                RawSteeringCount = data.steeringWheelAxle;
+                RawThrottleCount = data.throttle;
+                RawBrakeCount = data.brake;
                 float steering = UsingAngleNormalization ? data.fSteeringWheelAngle / (SteeringRangeDegrees * .5f) : data.steeringWheelAxle / 32767f;
                 return new MozaSample(Math.Max(-1, Math.Min(1, steering)),
                     Axis01(data.throttle), Axis01(data.brake), Axis01(data.handbrake), data.buttonHandbrake, true, ++sequence, now);

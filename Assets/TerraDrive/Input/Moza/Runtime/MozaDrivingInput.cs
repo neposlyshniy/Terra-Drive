@@ -1,4 +1,5 @@
 using System;
+using MotionCore.Vehicle.Controllers;
 using MotionCore.Vehicle.Core;
 using MotionCore.Vehicle.Input;
 using TerraDrive.Hardware;
@@ -53,8 +54,7 @@ namespace TerraDrive.Input.Moza
         public bool JoystickAvailable => T16000MInput.IsConnected && float.IsFinite(T16000MInput.LongitudinalRaw);
         public bool AllowsKeyboardDriving => Selected == DrivingInputSource.Keyboard && !WaitingForRelease && DrivingFault == null;
         public bool AllowsHardwareDriving => Selected == DrivingInputSource.MOZA && !WaitingForRelease && DrivingFault == null && WheelAvailable;
-        public bool UseHardwareMenu => WheelAvailable && mode != DrivingInputMode.Keyboard &&
-            (mode == DrivingInputMode.MOZA || !joystickUsed || JoystickAvailable);
+        public bool UseHardwareMenu => WheelAvailable && mode != DrivingInputMode.Keyboard;
         public string DrivingFault { get; private set; }
         internal bool ProtectDriving { get; set; }
         public bool PhysicalControlsReady => AllowsHardwareDriving && JoystickAvailable && backend == MozaBackend.WindowsSdk;
@@ -64,6 +64,23 @@ namespace TerraDrive.Input.Moza
         internal void StopForce() { if (device is WindowsMozaDevice windows) windows.StopForce(); }
 #endif
         private bool wheelUsed, joystickUsed;
+        private BasicCarController car;
+        public string CommandGate => DrivingFault ?? (mode == DrivingInputMode.Keyboard ? "Keyboard selected"
+            : !WheelAvailable ? Error ?? "Waiting for a fresh MOZA snapshot"
+            : WaitingForRelease ? "Waiting for released throttle on source handoff"
+            : Selected == DrivingInputSource.Keyboard && !JoystickAvailable ? "Auto fallback: Thrustmaster axis unavailable"
+            : Selected == DrivingInputSource.Keyboard ? "Auto fallback in use until vehicle is stationary"
+            : "Ready");
+        public string SdkAxisCounts
+        {
+            get
+            {
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                if (device is WindowsMozaDevice windows) return windows.AxisCounts;
+#endif
+                return "unavailable";
+            }
+        }
         public string SteeringStatus
         {
             get
@@ -96,6 +113,7 @@ namespace TerraDrive.Input.Moza
             backend=TerraDrive.Hardware.SimulatorControls.Current.backend;
             if (active != null && active != this) { bindingError = "Another MOZA input selector is already active."; return; }
             if (vehicleInput == null || !vehicleInput.ClaimSource(this)) { bindingError = "VehicleInput missing or owned by another input source."; return; }
+            car = vehicleInput.GetComponent<BasicCarController>();
             active = this; bound = true; bindingError = null;
         }
         private void Update()
@@ -152,14 +170,20 @@ namespace TerraDrive.Input.Moza
             bool joystick = JoystickAvailable;
             if (ProtectDriving && mode != DrivingInputMode.Keyboard)
             {
-                if (!wheel && (wheelUsed || mode == DrivingInputMode.MOZA))
+                // A missing startup sample is acquisition, not loss of an active driver.
+                if (!wheel && wheelUsed)
                     DrivingFault ??= "Потерян сигнал руля или педалей MOZA.";
                 else if (wheelUsed && joystickUsed && !joystick)
                     DrivingFault ??= "Потерян сигнал джойстика Thrustmaster.";
             }
-            bool fallback = mode == DrivingInputMode.Auto && (!wheel || joystickUsed && !joystick);
+            bool keyboardMoving = DrivingFault == null && Selected == DrivingInputSource.Keyboard &&
+                car != null && car.SpeedKph > SimulatorControls.Current.stoppedKph;
+            bool fallback = mode == DrivingInputMode.Auto && (!wheel || !joystick || keyboardMoving);
             var routedMode = fallback ? DrivingInputMode.Keyboard : mode;
+            var previous = Selected;
             var command = selector.Select(routedMode, keyboard, latest, MotionClock.Now, calibration);
+            if (Selected != previous)
+                UniversityStation.Note($"Input source {previous} → {Selected} ({mode}). {CommandGate}");
             if (ProtectDriving && AllowsHardwareDriving)
             {
                 wheelUsed = true;
@@ -173,7 +197,7 @@ namespace TerraDrive.Input.Moza
         {
             if (Selected == DrivingInputSource.Keyboard)
                 return mode != DrivingInputMode.MOZA && DrivingInputSelector.Released(vehicleInput.ReadKeyboardOnly());
-            if (Selected != DrivingInputSource.MOZA || !WheelAvailable || !DrivingInputSelector.Released(calibration.Map(latest)))
+            if (Selected != DrivingInputSource.MOZA || !WheelAvailable || !DrivingInputSelector.ThrottleReleased(calibration.Map(latest)))
                 return false;
             if (!JoystickAvailable) return !joystickUsed;
             var controls = SimulatorControls.Current;
@@ -198,7 +222,12 @@ namespace TerraDrive.Input.Moza
         public void StopInput() { StopDevice(); selector.Reset(); }
         public void SetEditorPaused(bool value) { editorPaused = value; StopInput(); }
         private void OnApplicationPause(bool value) { paused = value; StopInput(); }
-        private void OnApplicationFocus(bool value) { if (!value && !Application.runInBackground) StopInput(); }
+        private void OnApplicationFocus(bool value)
+        {
+            if (value || !OwnsInput) return;
+            if (ProtectDriving && wheelUsed) DrivingFault ??= "Окно игры потеряло фокус во время аппаратного управления.";
+            if (!Application.runInBackground) StopInput();
+        }
         private void OnDisable()
         {
             StopInput();

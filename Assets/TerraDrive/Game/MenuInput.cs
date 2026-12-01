@@ -105,7 +105,12 @@ namespace TerraDrive.Game
                 }
                 // Physical B is Back only; MENU opens pause. Keyboard Esc retains its existing dual role.
                 if(i==5 && flow!=null && flow.State==GameFlow.FlowState.Driving) pressed=Pressed(keyboard,i);
-                if (pressed && (!Capturing || i == 5)) Action?.Invoke((MenuAction)i);
+                if (pressed && (!Capturing || i == 5))
+                {
+                    if (flow != null && flow.State != GameFlow.FlowState.Driving)
+                        TerraDrive.Hardware.UniversityStation.Note((useWheel ? "MOZA" : "Keyboard") + " menu " + (MenuAction)i + " → " + flow.State);
+                    Action?.Invoke((MenuAction)i);
+                }
             }
             previous = frame;
         }

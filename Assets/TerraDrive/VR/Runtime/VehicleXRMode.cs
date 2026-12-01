@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using TerraDrive.Game;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -14,7 +15,7 @@ using UnityEngine.XR.OpenXR;
 namespace TerraDrive.VR
 {
     /// <summary>
-    /// One vehicle, two exclusive views. Desktop never initializes OpenXR implicitly.
+    /// One vehicle, two exclusive views. Windows Player probes the active OpenXR runtime at startup.
     /// The seat anchor carries vehicle motion; only TrackedPoseDriver owns the XR camera pose.
     /// </summary>
     [DefaultExecutionOrder(300)]
@@ -44,10 +45,15 @@ namespace TerraDrive.VR
 
         public ViewMode ActiveMode { get; private set; } = ViewMode.Desktop;
         public bool IsTransitioning { get; private set; }
+        public bool StartupComplete { get; private set; }
+        public ViewMode DesiredViewForTransfer => TrackingRecoveryRequired ||
+            IsTransitioning && requestedMode == ViewMode.VirtualReality ? ViewMode.VirtualReality : ActiveMode;
         public string Status { get; private set; } = "Desktop";
         public bool IsCalibrated { get; private set; }
         public bool TrackingRecoveryRequired { get; private set; }
         public bool LiveTrackingAvailable => ActiveMode != ViewMode.VirtualReality || liveTracking;
+        internal event Action RenderingModeChanging;
+        internal event Action<bool> RenderProfileReady;
         private bool liveTracking;
         private float trackingMissingSince = -1f;
         private float retryTrackingAt;
@@ -65,6 +71,7 @@ namespace TerraDrive.VR
         private readonly List<XRDisplaySubsystem> displays = new();
         private float previewYaw, previewPitch;
         private Coroutine transition;
+        private ViewMode requestedMode;
         private GUIStyle helpStyle;
 
         private void Awake()
@@ -98,6 +105,9 @@ namespace TerraDrive.VR
             // XR Management requires initialization after graphics and MonoBehaviour.Start.
             yield return null;
             var requested = startMode;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            requested = ViewMode.VirtualReality;
+#endif
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (startVRonAndroid) requested = ViewMode.VirtualReality;
 #endif
@@ -107,7 +117,10 @@ namespace TerraDrive.VR
                 if (argument == "-terra-desktop") requested = ViewMode.Desktop;
                 if (argument == "-terra-head-preview") requested = ViewMode.HeadPreview;
             }
-            RequestMode(requested);
+            RequestMode(SceneTransfer.PreferredView ?? requested);
+            while (IsTransitioning) yield return null;
+            StartupComplete = true;
+            Debug.Log("Terra Drive XR startup: " + Status, this);
         }
 
         private void Update()
@@ -175,12 +188,14 @@ namespace TerraDrive.VR
         {
             if (!Application.isPlaying || !isActiveAndEnabled || IsTransitioning) return;
             if (TrackingRecoveryRequired && mode != ViewMode.VirtualReality) return;
+            requestedMode = mode;
             transition = StartCoroutine(ChangeMode(mode));
         }
 
         private IEnumerator ChangeMode(ViewMode mode)
         {
             IsTransitioning = true;
+            RenderingModeChanging?.Invoke();
             StopOwnedXR();
             RestorePipeline();
             ShowDesktop("Desktop");
@@ -196,10 +211,11 @@ namespace TerraDrive.VR
             else if (mode == ViewMode.VirtualReality)
             {
                 if (!HasWindowsRuntime())
-                    Status = "OpenXR runtime unavailable. Install/activate Quest Link OpenXR at the headset PC. Desktop retained.";
+                    Status = "OpenXR runtime unavailable. Desktop retained.";
                 else
                     yield return StartOpenXR();
             }
+            if (ActiveMode != ViewMode.VirtualReality) RenderProfileReady?.Invoke(ActiveMode == ViewMode.HeadPreview);
             IsTransitioning = false;
             transition = null;
         }
@@ -215,6 +231,7 @@ namespace TerraDrive.VR
             }
             Status = "Starting OpenXR... Desktop remains available until tracking is ready.";
             SelectVRPipeline();
+            RenderProfileReady?.Invoke(true);
             OpenXRRuntime.retryInitializationOnFormFactorErrors = false;
             ownsLoader = true;
             var initialize = manager.InitializeLoader();
@@ -385,9 +402,11 @@ namespace TerraDrive.VR
 
         private void FailXR(string message)
         {
+            RenderingModeChanging?.Invoke();
             StopOwnedXR();
             RestorePipeline();
-            ShowDesktop(message + ". Подключите Quest Link и повторите попытку.");
+            ShowDesktop(message + ". Desktop retained.");
+            if (!IsTransitioning) RenderProfileReady?.Invoke(false);
             Debug.Log("Terra Drive: " + Status, this);
         }
 
@@ -436,6 +455,7 @@ namespace TerraDrive.VR
             if (transition != null) StopCoroutine(transition);
             transition = null;
             IsTransitioning = false;
+            RenderingModeChanging?.Invoke();
             StopOwnedXR();
             RestorePipeline();
             ShowDesktop("Desktop");

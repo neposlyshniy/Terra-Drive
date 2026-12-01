@@ -17,8 +17,10 @@ namespace TerraDrive.Game
         public float surfaceVolume = DefaultCategory;
         public float musicVolume = DefaultCategory;
         public float interfaceVolume = DefaultCategory;
-        public int controlMode;
+        public int controlMode = 1;
+        public bool controlModeExplicit;
         public int[] menuButtons;
+        public GameGraphicsSettings graphics = new();
     }
 
     public sealed class GameSave
@@ -47,7 +49,13 @@ namespace TerraDrive.Game
             Data.surfaceVolume = FiniteVolume(Data.surfaceVolume);
             Data.musicVolume = FiniteVolume(Data.musicVolume);
             Data.interfaceVolume = FiniteVolume(Data.interfaceVolume);
+            Data.graphics ??= new GameGraphicsSettings();
+            Data.graphics.Validate();
             Data.controlMode = Mathf.Clamp(Data.controlMode, 0, 2);
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            // Migrate old sessions once to automatic selection, including diagnostic mode choices.
+            if (profile == "Player" && !Data.controlModeExplicit) Data.controlMode = 1;
+#endif
         }
 
         private static float FiniteVolume(float value, float fallback = GameSaveData.DefaultCategory) =>

@@ -7,9 +7,14 @@ namespace TerraDrive.Hardware
     public sealed class UniversityStationProfile
     {
         public int schema;
+        public string approvedComputer;
         public StationControls controls;
         public StationForceFeedback forceFeedback;
         public StationMotion motion;
+
+        public bool IsApprovedComputer(string computer) =>
+            !string.IsNullOrWhiteSpace(approvedComputer) &&
+            string.Equals(approvedComputer.Trim(), computer, StringComparison.OrdinalIgnoreCase);
 
         public bool ApplyControls(SimulatorControls target, out string error)
         {
@@ -73,13 +78,17 @@ namespace TerraDrive.Hardware
     [Serializable]
     public sealed class StationMotion
     {
-        public string transport, controller, softwareVersion, profile;
+        public string transport, controller, softwareVersion, profile, receiverProcessName;
         public bool operatorApproved, channelOrderUnitsAndSignsConfirmed, controllerLimitsConfirmed;
         public bool dataLossAndNeutralConfirmed, emergencyStopConfirmed;
 
         public bool IsApproved => transport == _4DOF.MotionTelemetrySender.MapName &&
             !string.IsNullOrWhiteSpace(controller) && !string.IsNullOrWhiteSpace(softwareVersion) &&
-            !string.IsNullOrWhiteSpace(profile) && operatorApproved && channelOrderUnitsAndSignsConfirmed &&
+            !string.IsNullOrWhiteSpace(profile) && ValidReceiverName && operatorApproved && channelOrderUnitsAndSignsConfirmed &&
             controllerLimitsConfirmed && dataLossAndNeutralConfirmed && emergencyStopConfirmed;
+
+        private bool ValidReceiverName => !string.IsNullOrWhiteSpace(receiverProcessName) &&
+            receiverProcessName.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) < 0 &&
+            !receiverProcessName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
     }
 }

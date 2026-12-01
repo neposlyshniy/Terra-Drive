@@ -74,7 +74,10 @@ namespace TerraDrive.Hardware.Editor
             var station = UnityEngine.JsonUtility.FromJson<UniversityStationProfile>(
                 File.ReadAllText("Tools/University/University-Hardware.json"));
             Check("shipped profile cannot arm either output", station.schema == 1 &&
-                !station.motion.IsApproved && !station.forceFeedback.IsApproved);
+                !station.IsApprovedComputer(System.Environment.MachineName) && !station.motion.IsApproved && !station.forceFeedback.IsApproved);
+            station.approvedComputer = "LAB-QA";
+            Check("approved outputs are scoped to the verified computer",
+                station.IsApprovedComputer("lab-qa") && !station.IsApprovedComputer("other-pc"));
             var controls = UnityEngine.ScriptableObject.CreateInstance<SimulatorControls>();
             station.controls.useFileCalibration = true;
             Check("stand calibration accepted using runtime validator",
@@ -88,10 +91,14 @@ namespace TerraDrive.Hardware.Editor
             {
                 transport = MotionTelemetrySender.MapName,
                 controller = "QA controller", softwareVersion = "QA version", profile = "QA profile",
+                receiverProcessName = "XDOF-QA",
                 operatorApproved = true, channelOrderUnitsAndSignsConfirmed = true, controllerLimitsConfirmed = true,
                 dataLossAndNeutralConfirmed = true, emergencyStopConfirmed = true
             };
             Check("legacy transport requires a complete stand approval", approvals.IsApproved);
+            approvals.receiverProcessName = "";
+            Check("missing capture-process identity blocks automatic output", !approvals.IsApproved);
+            approvals.receiverProcessName = "XDOF-QA";
             approvals.emergencyStopConfirmed = false;
             Check("missing emergency stop confirmation blocks legacy output", !approvals.IsApproved);
             approvals.emergencyStopConfirmed = true;

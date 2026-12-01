@@ -96,7 +96,7 @@ namespace TerraDrive.Game
         }
         public void Resume()
         {
-            if (!Active || !Stopped) return;
+            if (!Active) return;
             Active = false;
             Stopped = false;
             input.UnlockControls(this); // Existing release gate also checks the analogue pedals.

@@ -16,6 +16,7 @@ namespace TerraDrive.Game
         public float progress = -1f;
         public Action click;
         public Action<int> adjust;
+        public Action<float> setProgress;
     }
 
     public sealed class MenuPanel : MonoBehaviour
@@ -48,10 +49,12 @@ namespace TerraDrive.Game
         [Range(.75f, 1.4f)] public float loadingDistance = .95f;
         public bool Visible { get; private set; }
         public int Selected { get; private set; }
+        public bool SettingsEditing { get; private set; }
         public MenuLayout Layout { get; private set; }
         public MenuOption[] Options { get; private set; } = Array.Empty<MenuOption>();
         public event Action<int> SelectedChanged;
         public event Action BackRequested;
+        public event Action SettingsEditEnded;
         private Vector2 previousPointer;
         private bool mainScene, manuallyPlaced;
         private Transform menuView;
@@ -65,6 +68,12 @@ namespace TerraDrive.Game
         private MenuFeedback feedback;
         private MainMenuControlGuide controlsGuide;
         private int selectionBeforeInput = -1;
+        private const int SettingsPageSize = 7;
+        private int settingsFirstRow, draggedSetting = -1;
+        private MenuPlate settingsScrollTrack, settingsScrollThumb;
+        private Transform beforeFinishParent;
+        private Camera finishCamera;
+        private bool finishTracked;
 
         internal void ConfigureFeedback(Transform owner) => feedback = new MenuFeedback(owner);
         internal void ApplyFeedbackVolume() => feedback?.ApplyVolume();
@@ -90,7 +99,7 @@ namespace TerraDrive.Game
         private void BindButtons()
         {
             if (ready) return;
-            for(int i=0;i<rows.Length;i++){int index=i;rows[i].button.onClick.AddListener(()=>Activate(index));}
+            for(int i=0;i<rows.Length;i++){int index=i;rows[i].button.onClick.AddListener(()=>ActivateWithPointer(index));}
             backButton.onClick.AddListener(()=>BackRequested?.Invoke());ready=true;
         }
         private void EnsureRows(int count)
@@ -112,16 +121,25 @@ namespace TerraDrive.Game
                 };
                 rows[i] = row;
                 int index = i;
-                row.button.onClick.AddListener(() => Activate(index));
+                row.button.onClick.AddListener(() => ActivateWithPointer(index));
 
                 T Child<T>(T element) where T : Component =>
                     root.GetChild(element.transform.GetSiblingIndex()).GetComponent<T>();
             }
         }
-        public void Show(string title,string subtitle,string info,MenuOption[] options,string help,int selected=0,MenuLayout layout=MenuLayout.Buttons)
+        public void Show(string title,string subtitle,string info,MenuOption[] options,string help,int selected=0,MenuLayout layout=MenuLayout.Buttons,
+            bool centerButtonStack=false)
         {
             selectionBeforeInput = -1;
             EnsureRows(options.Length);
+            bool sameSettings = layout == MenuLayout.Settings && Layout == layout &&
+                Array.FindIndex(Options, o => o.activeSection) == Array.FindIndex(options, o => o.activeSection);
+            if (!sameSettings)
+            {
+                SettingsEditing = false;
+                settingsFirstRow = 0;
+                draggedSetting = -1;
+            }
             if (layout != MenuLayout.Finish) RestoreFinishPose();
             if (finishSurface != null) finishSurface.gameObject.SetActive(layout == MenuLayout.Finish);
             if (finishChooseHint != null) finishChooseHint.gameObject.SetActive(false);
@@ -132,7 +150,7 @@ namespace TerraDrive.Game
             eyebrow.gameObject.SetActive(false);
             bool main=layout==MenuLayout.Main,routes=layout==MenuLayout.Routes,settings=layout==MenuLayout.Settings;
             bool finish=layout==MenuLayout.Finish,dialog=layout==MenuLayout.Dialog,loading=layout==MenuLayout.Loading;
-            bool compactSettings = settings && options.Length > 8;
+            bool compactSettings = settings && options.Length - SettingsTabs > 3;
             var controls = SimulatorControls.Current;
             if (main && Application.isPlaying)
             {
@@ -180,7 +198,7 @@ namespace TerraDrive.Game
             Set(footer.rectTransform,new Vector2(0,-430),new Vector2(1420,50));footer.fontSize=21;footer.alignment=TextAnchor.MiddleCenter;
             if (finish)
             {
-                // Keep all hints inside the same compact block. B is available only after stopping.
+                // Keep all hints inside the same compact block.
                 bool canChoose = options.Length > 0 && options[0].enabled;
                 backButton.gameObject.SetActive(false);submitLabel.gameObject.SetActive(false);footer.gameObject.SetActive(false);
                 finishChooseHint.text = canChoose ? choose : help;
@@ -205,6 +223,8 @@ namespace TerraDrive.Game
                 row.title.fontSize=main?theme.mainButtonSize:finish?51:theme.buttonSize;row.title.alignment=TextAnchor.MiddleLeft;
                 row.background.slant=25;row.background.raycastTarget=false;
                 row.title.rectTransform.localScale=new Vector3(.88f,1,1);
+                row.title.resizeTextForBestFit = false;
+                row.value.resizeTextForBestFit = false;
                 Set(row.caption.rectTransform,new Vector2(0,-27),new Vector2(1100,48));row.caption.fontSize=27;
                 Set(row.icon.rectTransform,new Vector2(-425,0),new Vector2(66,66));
                 Set(row.title.rectTransform,new Vector2(65,0),new Vector2(900,88));
@@ -213,7 +233,7 @@ namespace TerraDrive.Game
                 {
                     float y=main?-70f:finish?-65f:200f;float spacing=main?151f:134f;
                     Set(row.transform,new Vector2(0,y-i*spacing),new Vector2(1060,118));
-                    if(layout==MenuLayout.Buttons)Set(row.transform,new Vector2(-180,y-i*spacing),new Vector2(1060,118));
+                    if(layout==MenuLayout.Buttons&&!centerButtonStack)Set(row.transform,new Vector2(-180,y-i*spacing),new Vector2(1060,118));
                     if(finish)
                     {
                         Set(row.transform,new Vector2(0,36-i*125),new Vector2(1000,106));row.title.fontSize=48;
@@ -244,11 +264,13 @@ namespace TerraDrive.Game
                         Set(row.transform,new Vector2(260,compactSettings?250-item*84:180-item*145),
                             new Vector2(920,compactSettings?76:123));item++;
                         bool textValue = option.progress < 0 && !string.IsNullOrEmpty(option.value);
-                        Set(row.title.rectTransform,new Vector2(textValue?-152:-30,compactSettings?(option.progress>=0?16:0):option.progress>=0?30:15),
-                            new Vector2(textValue?626:870,compactSettings?42:68));row.title.fontSize=compactSettings?34:37;
-                        Set(row.caption.rectTransform,new Vector2(-10,-28),new Vector2(870,54));row.caption.fontSize=23;
+                        Set(row.title.rectTransform,new Vector2(textValue?-152:-30,compactSettings?(option.progress>=0?16:5):option.progress>=0?30:15),
+                            new Vector2(textValue?626:870,compactSettings?41:68));row.title.fontSize=compactSettings?34:37;
+                        row.title.resizeTextForBestFit = true;row.title.resizeTextMinSize=24;row.title.resizeTextMaxSize=row.title.fontSize;
+                        Set(row.caption.rectTransform,new Vector2(-10,-29),new Vector2(870,compactSettings?25:54));row.caption.fontSize=compactSettings?20:23;
                         float sliderY = compactSettings ? -20 : -31;
-                        Set(row.value.rectTransform,new Vector2(textValue?311:365,option.progress>=0?sliderY:10),new Vector2(textValue?258:150,48));row.value.fontSize=31;
+                        Set(row.value.rectTransform,new Vector2(textValue?285:365,option.progress>=0?sliderY:10),new Vector2(textValue?310:150,48));row.value.fontSize=31;
+                        row.value.resizeTextForBestFit = true;row.value.resizeTextMinSize=20;row.value.resizeTextMaxSize=31;
                         Set(row.track.rectTransform,new Vector2(-75,sliderY),new Vector2(690,10));
                         Set(row.progress.rectTransform,new Vector2(-75,sliderY),new Vector2(690,10));
                         Set(row.knob.rectTransform,new Vector2(-420+690*Mathf.Clamp01(option.progress),sliderY),new Vector2(23,23));
@@ -269,6 +291,8 @@ namespace TerraDrive.Game
                 Paint(row,option,i==Selected,true);
             }
             if(options.Length>0&&!options[Selected].enabled)Move(1, false);
+            UpdateSettingsWindow(true);
+            UpdateSettingsHints();
             if(mainScene&&menuView!=null&&!manuallyPlaced)
             {
                 float distance=main?theme.mainDistance:routes?theme.routeDistance:theme.wideDistance;
@@ -276,6 +300,7 @@ namespace TerraDrive.Game
                 transform.SetPositionAndRotation(menuView.position+forward*distance+(main?menuView.right*theme.mainOffset.x:Vector3.zero)+Vector3.up*(main?theme.mainOffset.y:.04f),Quaternion.LookRotation(forward));
                 transform.localScale=Vector3.one*(main?theme.mainScale:routes?theme.routeScale:theme.wideScale);
             }
+            else if (finish && finishPoseActive) FitFinish();
             else transform.localScale=Vector3.one*(finish?finishScale:theme.worldScale);
         }
         private void EnsureFinishElements()
@@ -300,15 +325,33 @@ namespace TerraDrive.Game
             label.alignment=TextAnchor.MiddleCenter;label.raycastTarget=false;label.material=cockpitMaterial;
             Set(label.rectTransform,position,new Vector2(470,48));return label;
         }
-        public void PlaceFinishAtView(Camera view)
+        public void PlaceFinishAtView(Camera view, bool trackedView)
         {
-            if (Layout != MenuLayout.Finish || finishPoseActive || view == null) return;
-            beforeFinishPosition=transform.localPosition;beforeFinishRotation=transform.localRotation;
-            beforeFinishScale=Vector3.one*theme.worldScale;finishPoseActive=true;
-            // Align once with the driver's view, including the seat's pitch/roll.
-            // Both panel and eyes then share the existing seat anchor, without head locking.
-            transform.SetPositionAndRotation(view.transform.position+view.transform.forward*finishDistance+view.transform.up*.015f,view.transform.rotation);
-            transform.localScale=Vector3.one*finishScale;
+            if (Layout != MenuLayout.Finish || view == null) return;
+            if (!finishPoseActive)
+            {
+                beforeFinishParent = transform.parent;
+                beforeFinishPosition = transform.localPosition;
+                beforeFinishRotation = transform.localRotation;
+                beforeFinishScale = Vector3.one * theme.worldScale;
+                finishPoseActive = true;
+            }
+            if (view == finishCamera && trackedView == finishTracked) return;
+            finishCamera = view;
+            finishTracked = trackedView;
+            transform.SetParent(trackedView ? beforeFinishParent : view.transform, true);
+            float distance = Mathf.Max(finishDistance, view.nearClipPlane + .05f);
+            transform.SetPositionAndRotation(view.transform.position + view.transform.forward * distance, view.transform.rotation);
+            FitFinish();
+        }
+        private void FitFinish()
+        {
+            if (finishCamera == null || finishSurface == null) return;
+            float distance = Mathf.Max(finishDistance, finishCamera.nearClipPlane + .05f);
+            float height = 2f * distance * Mathf.Tan(finishCamera.fieldOfView * .5f * Mathf.Deg2Rad);
+            var size = finishSurface.rectTransform.sizeDelta;
+            float fit = Mathf.Min(height / size.y, height * finishCamera.aspect / size.x) * .86f;
+            transform.localScale = Vector3.one * Mathf.Min(finishScale, fit);
         }
         public void PlaceLoadingAtView(Camera view)
         {
@@ -323,8 +366,10 @@ namespace TerraDrive.Game
         private void RestoreFinishPose()
         {
             if (!finishPoseActive) return;
+            transform.SetParent(beforeFinishParent, false);
             transform.localPosition=beforeFinishPosition;transform.localRotation=beforeFinishRotation;transform.localScale=beforeFinishScale;
             finishPoseActive=false;
+            finishCamera=null;
         }
         private static void Set(RectTransform r,Vector2 p,Vector2 size){r.anchorMin=r.anchorMax=r.pivot=Vector2.one*.5f;r.anchoredPosition=p;r.sizeDelta=size;}
         private void Paint(Row row,MenuOption option,bool selected,bool immediate)
@@ -339,31 +384,177 @@ namespace TerraDrive.Game
                 upper=active?new Color(.12f,.12f,.12f,.35f):Color.clear;
                 bottom=active?new Color(.03f,.03f,.03f,.35f):Color.clear;
                 edge=active?theme.orange:Color.clear;
+                if (active && SettingsEditing)
+                {
+                    upper = new Color(.44f,.19f,.04f,.95f);
+                    bottom = new Color(.18f,.09f,.04f,.95f);
+                    edge = theme.orangeLight;
+                }
             }
             if(!option.enabled){upper=theme.graphite;bottom=theme.graphite;edge=theme.outline*.6f;}
             float t=immediate?1f:1f-Mathf.Exp(-Time.unscaledDeltaTime*17f);
             row.background.Paint(Color.Lerp(row.background.color,upper,t),Color.Lerp(row.background.lower,bottom,t),Color.Lerp(row.background.border,edge,t),active?3f:1.5f);
             row.icon.color=option.enabled?theme.white:theme.muted;row.lockIcon.color=theme.muted;
+            if (Layout == MenuLayout.Settings) row.value.color = active && SettingsEditing ? theme.orangeLight : option.enabled ? theme.white : theme.muted;
             row.caption.color=Layout==MenuLayout.Bindings&&active?new Color(.07f,.07f,.07f):theme.muted;
             if(Layout==MenuLayout.Routes)row.number.color=active?theme.orangeLight:theme.muted;
         }
-        public void Hide(){Visible=false;group.alpha=0;group.interactable=false;selectionBeforeInput=-1;}
+        public void Hide(){Visible=false;group.alpha=0;group.interactable=false;selectionBeforeInput=-1;SettingsEditing=false;draggedSetting=-1;}
+        private int SettingsTabs
+        {
+            get
+            {
+                int firstSetting = Array.FindIndex(Options, o => !o.section);
+                return firstSetting < 0 ? Options.Length : firstSetting;
+            }
+        }
         public void Move(int direction, bool playSound = true)
         {
             if(!Visible||Options.Length==0)return;
+            if (Layout == MenuLayout.Settings && SettingsEditing) return;
+            bool settings = Layout == MenuLayout.Settings;
+            int tabs = settings ? SettingsTabs : 0;
+            int first = settings && Selected >= tabs ? tabs : 0;
+            int count = (settings && Selected < tabs ? tabs : Options.Length) - first;
+            int candidate = Selected;
+            for (int i = 0; i < count; i++)
+            {
+                candidate = first + (candidate - first + direction + count) % count;
+                if (Options[candidate].enabled) { Select(candidate, playSound); return; }
+            }
+        }
+        private void Select(int index, bool playSound, bool notify = true)
+        {
             int previous = Selected;
-            for(int i=0;i<Options.Length;i++){Selected=(Selected+direction+Options.Length)%Options.Length;if(Options[Selected].enabled)break;}
+            Selected = index;
+            UpdateSettingsWindow(true);
+            if (notify && previous != index) SelectedChanged?.Invoke(index);
             if (playSound) QueueNavigation(previous);
-            SelectedChanged?.Invoke(Selected);
+            UpdateSettingsHints();
         }
         public void Activate(int index)
         {
             if (!Visible || index < 0 || index >= Options.Length || !Options[index].enabled) return;
+            if (Layout == MenuLayout.Settings)
+            {
+                if (EndSettingsEdit()) return;
+                if (Options[index].section) { FocusSetting(); return; }
+                if (Options[index].adjust != null)
+                {
+                    Select(index, false);
+                    SettingsEditing = true;
+                    Paint(rows[index], Options[index], true, true);
+                    UpdateSettingsHints();
+                    PlayConfirmation();
+                    return;
+                }
+            }
             Selected = index;
             PlayConfirmation();
             Options[index].click?.Invoke();
         }
-        public void Adjust(int direction){if(Visible&&Options.Length>0)Options[Selected].adjust?.Invoke(direction);}
+        public bool EndSettingsEdit()
+        {
+            if (!SettingsEditing) return false;
+            SettingsEditing = false;
+            Paint(rows[Selected], Options[Selected], true, true);
+            UpdateSettingsHints();
+            PlayConfirmation();
+            SettingsEditEnded?.Invoke();
+            return true;
+        }
+        private void ActivateWithPointer(int index)
+        {
+            if (Layout != MenuLayout.Settings) { Activate(index); return; }
+            if (!Visible || index < 0 || index >= Options.Length || !Options[index].enabled) return;
+            EndSettingsEdit();
+            Select(index, false, false);
+            var option = Options[index];
+            PlayConfirmation();
+            if (option.adjust != null && option.setProgress == null)
+            {
+                option.adjust(1);
+                SettingsEditEnded?.Invoke();
+            }
+            else option.click?.Invoke();
+        }
+        public void Adjust(int direction)
+        {
+            if (!Visible || Options.Length == 0) return;
+            if (Layout != MenuLayout.Settings || SettingsEditing)
+            {
+                Options[Selected].adjust?.Invoke(direction);
+                return;
+            }
+            if (direction > 0 && Selected < SettingsTabs) FocusSetting();
+            if (direction < 0 && Selected >= SettingsTabs)
+            {
+                int tab = Array.FindIndex(Options, o => o.activeSection);
+                if (tab >= 0) Select(tab, true);
+            }
+        }
+        private void FocusSetting()
+        {
+            if (Selected < SettingsTabs && !Options[Selected].activeSection) SelectedChanged?.Invoke(Selected);
+            for (int i = SettingsTabs; i < Options.Length; i++)
+                if (Options[i].enabled) { Select(i, true); return; }
+        }
+        private void UpdateSettingsHints()
+        {
+            if (Layout != MenuLayout.Settings || Options.Length == 0) return;
+            var buttons = SimulatorControls.Current.menu;
+            string back = HardwareControlLabels.Action(buttons[5], SettingsEditing ? "сохранить" : "назад");
+            string submitAction = SettingsEditing ? "подтвердить" : Options[Selected].adjust != null ? "редактировать" : "выбрать";
+            string submit = HardwareControlLabels.Action(buttons[4], submitAction);
+            backLabel.text = (string.IsNullOrEmpty(back) ? SettingsEditing ? "Сохранить" : "Назад" : back).ToUpperInvariant();
+            submitLabel.text = submit.ToUpperInvariant();
+        }
+        private void UpdateSettingsWindow(bool ensureSelected)
+        {
+            bool settings = Layout == MenuLayout.Settings;
+            int tabs = settings ? SettingsTabs : 0;
+            int count = Options.Length - tabs;
+            bool scroll = settings && count > SettingsPageSize;
+            if (settingsScrollTrack != null)
+            {
+                settingsScrollTrack.gameObject.SetActive(scroll);
+                settingsScrollThumb.gameObject.SetActive(scroll);
+            }
+            if (!settings || count <= 3) return;
+            if (ensureSelected && Selected >= tabs)
+            {
+                int item = Selected - tabs;
+                if (item < settingsFirstRow) settingsFirstRow = item;
+                if (item >= settingsFirstRow + SettingsPageSize) settingsFirstRow = item - SettingsPageSize + 1;
+            }
+            settingsFirstRow = Mathf.Clamp(settingsFirstRow, 0, Mathf.Max(0, count - SettingsPageSize));
+            for (int i = tabs; i < Options.Length; i++)
+            {
+                int item = i - tabs - settingsFirstRow;
+                var row = rows[i].transform;
+                row.gameObject.SetActive(item >= 0 && item < SettingsPageSize);
+                row.anchoredPosition = new Vector2(260, 250 - item * 84);
+            }
+            if (!scroll) return;
+            settingsScrollTrack ??= ScrollPlate("Settings scroll track",theme.outline);
+            settingsScrollThumb ??= ScrollPlate("Settings scroll position",theme.orange);
+            const float length = 580f;
+            float grip = length * SettingsPageSize / count;
+            Set(settingsScrollTrack.rectTransform,new Vector2(733,-2),new Vector2(5,length));
+            Set(settingsScrollThumb.rectTransform,
+                new Vector2(733,-2+length*.5f-grip*.5f-settingsFirstRow*(length-grip)/(count-SettingsPageSize)),new Vector2(7,grip));
+        }
+        private MenuPlate ScrollPlate(string label, Color color)
+        {
+            var go = new GameObject(label, typeof(RectTransform), typeof(CanvasRenderer), typeof(MenuPlate));
+            go.transform.SetParent(transform,false);
+            var plate = go.GetComponent<MenuPlate>();
+            plate.material = mainScene ? null : cockpitMaterial;
+            plate.raycastTarget = false;
+            plate.slant = 0;
+            plate.Paint(color,color,color,0);
+            return plate;
+        }
         public void SetHelp(string value){footer.text=value;footer.gameObject.SetActive(!string.IsNullOrWhiteSpace(value));}
         public void SetLoadingProgress(float value)
         {
@@ -388,33 +579,59 @@ namespace TerraDrive.Game
         private void Update()
         {
             if(!Visible)return;
+            if (Layout == MenuLayout.Finish && !finishTracked) FitFinish();
             for(int i=0;i<Options.Length;i++)Paint(rows[i],Options[i],i==Selected,false);
             var mouse=Mouse.current;var view=Camera.main;if(mouse==null||view==null||UnityEngine.XR.XRSettings.isDeviceActive)return;
             Vector2 p=mouse.position.ReadValue();bool moved=(p-previousPointer).sqrMagnitude>.1f;previousPointer=p;
+            if (Layout == MenuLayout.Settings && HandleSettingsPointer(mouse,view,p)) return;
             for(int i=0;i<Options.Length;i++)
             {
-                if(!Options[i].enabled||!RectTransformUtility.RectangleContainsScreenPoint(rows[i].transform,p,view))continue;
-                if (moved)
+                if(!Options[i].enabled||!rows[i].transform.gameObject.activeSelf||
+                   !RectTransformUtility.RectangleContainsScreenPoint(rows[i].transform,p,view))continue;
+                if (moved && !SettingsEditing) Select(i, true, false);
+                if (mouse.leftButton.wasPressedThisFrame)
                 {
-                    int previous = Selected;
-                    Selected = i;
-                    QueueNavigation(previous);
-                }
-                if(Options[i].progress>=0&&mouse.leftButton.isPressed&&RectTransformUtility.ScreenPointToLocalPointInRectangle(rows[i].track.rectTransform,p,view,out var local))
-                {
-                    var r=rows[i].track.rectTransform.rect;
-                    float delta=Mathf.InverseLerp(r.xMin,r.xMax,local.x)-Options[i].progress;
-                    if (Mathf.Abs(delta) > .025f && Options[i].adjust != null)
+                    if (Layout == MenuLayout.Settings && Options[i].setProgress != null)
                     {
-                        if (mouse.leftButton.wasPressedThisFrame) PlayConfirmation();
-                        Options[i].adjust.Invoke(delta > 0 ? 1 : -1);
+                        EndSettingsEdit();
+                        Select(i, false, false);
+                        draggedSetting = i;
+                        PlayConfirmation();
+                        SetProgressFromPointer(view,p);
                     }
-                    return;
+                    else rows[i].button.onClick.Invoke();
                 }
-                if(mouse.leftButton.wasPressedThisFrame)rows[i].button.onClick.Invoke();return;
+                return;
             }
             var back=Layout==MenuLayout.Finish?finishBackHint:backButton;
             if(back!=null&&back.gameObject.activeSelf&&mouse.leftButton.wasPressedThisFrame&&RectTransformUtility.RectangleContainsScreenPoint((RectTransform)back.transform,p,view))back.onClick.Invoke();
+        }
+        private bool HandleSettingsPointer(Mouse mouse, Camera view, Vector2 position)
+        {
+            if (draggedSetting >= 0)
+            {
+                if (mouse.leftButton.isPressed) SetProgressFromPointer(view,position);
+                else
+                {
+                    draggedSetting = -1;
+                    SettingsEditEnded?.Invoke();
+                }
+                return true;
+            }
+            float wheel = mouse.scroll.ReadValue().y;
+            if (SettingsEditing || Mathf.Abs(wheel) < .1f || Options.Length - SettingsTabs <= SettingsPageSize ||
+                !RectTransformUtility.RectangleContainsScreenPoint(settingsSurface.rectTransform, position, view)) return false;
+            settingsFirstRow += wheel > 0 ? -1 : 1;
+            UpdateSettingsWindow(false);
+            return true;
+        }
+        private void SetProgressFromPointer(Camera view, Vector2 position)
+        {
+            var option = Options[draggedSetting];
+            var track = rows[draggedSetting].track.rectTransform;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(track,position,view,out var point)) return;
+            float value = Mathf.Round(20f * Mathf.InverseLerp(track.rect.xMin,track.rect.xMax,point.x)) * .05f;
+            if (!Mathf.Approximately(value, option.progress)) option.setProgress?.Invoke(value);
         }
     }
 }

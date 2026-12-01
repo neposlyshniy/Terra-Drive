@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "approvedComputer": "",
   "controls": {
     "useFileCalibration": false,
     "menu": [5, 7, 8, 6, 1, 2],
@@ -34,6 +35,7 @@
     "controller": "",
     "softwareVersion": "",
     "profile": "",
+    "receiverProcessName": "",
     "operatorApproved": false,
     "channelOrderUnitsAndSignsConfirmed": false,
     "controllerLimitsConfirmed": false,

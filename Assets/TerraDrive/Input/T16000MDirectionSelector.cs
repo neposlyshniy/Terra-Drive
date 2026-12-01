@@ -1,3 +1,4 @@
+using System;
 using MotionCore.Vehicle.Controllers;
 using MotionCore.Vehicle.Core;
 using MotionCore.Vehicle.Input;
@@ -31,6 +32,7 @@ namespace TerraDrive.Input
         public bool Armed=>gesture.Armed;
         public bool CanShift => car!=null && SimulatorControls.Current.Valid(out _) && Permitted(car.SpeedKph,car.CurrentInput.Throttle,car.CurrentInput.Brake,SimulatorControls.Current);
         public string Status {get;private set;}="Centre required";
+        public string LastAttempt {get;private set;}="No gesture recorded";
         void OnEnable()
         {
             input=GetComponent<VehicleInput>();car=GetComponent<BasicCarController>();gesture.Reset();
@@ -43,17 +45,27 @@ namespace TerraDrive.Input
             float.IsFinite(speed)&&float.IsFinite(throttle)&&float.IsFinite(brake)&&speed<=s.stoppedKph&&throttle<=s.releasedThrottle&&brake>=s.requiredBrake;
         void Update()
         {
-            if(!T16000MInput.IsConnected||!Application.isFocused||car==null||!input.isActiveAndEnabled||!input.AllowsHardwareDriving||input.ControlsLocked||Time.timeScale<=0)
-            {Disarm();return;}
+            if(!T16000MInput.IsConnected||!float.IsFinite(RawAxis))
+            {gesture.Reset();Status="No valid Thrustmaster longitudinal axis";return;}
+            if(!Application.isFocused||car==null||!input.isActiveAndEnabled||!input.AllowsHardwareDriving||input.ControlsLocked||Time.timeScale<=0)
+            {gesture.Reset();Status="Waiting for focused, unlocked hardware driving";return;}
             var s=SimulatorControls.Current;
             if(!s.Valid(out var error)){Disarm();Status=error;return;}
             int step=gesture.Sample(Axis,s.axisCenter,s.axisEngage);
-            if(step==0)return;
+            if(step==0){Status=gesture.Armed?"Ready for a gesture":"Centre required";return;}
             // Consume before validating, so a rejected attempt can never become a deferred shift.
             if(!Permitted(car.SpeedKph,car.CurrentInput.Throttle,car.CurrentInput.Brake,s))
-            {Status="Rejected: stop, release throttle, press service brake; centre to retry";return;}
-            Status=input.TrySelectDirection(SequentialDirectionGesture.Next(car.Direction,step))?
-                "Selected "+car.Direction+"; centre required":"Transmission rejected; centre required";
+            {
+                Record(FormattableString.Invariant($"Rejected {(step>0?"forward":"backward")}: {car.SpeedKph:F2} km/h, gas {car.CurrentInput.Throttle:F3}, brake {car.CurrentInput.Brake:F3}. Stop, release throttle, press service brake and centre to retry."));
+                return;
+            }
+            Record(input.TrySelectDirection(SequentialDirectionGesture.Next(car.Direction,step))?
+                "Vehicle selected "+car.Direction+"; centre required":"Transmission rejected; centre required");
+        }
+        void Record(string message)
+        {
+            LastAttempt=Status=message;
+            UniversityStation.Note("T.16000M: "+message);
         }
     }
 }

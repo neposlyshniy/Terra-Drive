@@ -52,10 +52,16 @@ namespace TerraDrive.VR
             bool driving=flow!=null&&flow.State==GameFlow.FlowState.Driving;
             if(!ConsumedSeatInput&&driving&&source.vehicleInput!=null&&!source.vehicleInput.ControlsLocked)
             {
-                if(Press(s.pause)){ConsumedSeatInput=true;flow.Pause();previous=frame;return;}
-                if(source.AllowsHardwareDriving&&Press(s.ignition))source.vehicleInput.TryToggleIgnition();
+                if(Press(s.pause)){ConsumedSeatInput=true;flow.Pause("MOZA MENU ("+s.pause+")");previous=frame;return;}
+                if(Press(s.ignition))
+                {
+                    if(!source.AllowsHardwareDriving) UniversityStation.Note("MOZA START rejected: "+source.CommandGate);
+                    else UniversityStation.Note(source.vehicleInput.TryToggleIgnition()?"MOZA START sent to vehicle ignition.":"MOZA START rejected by VehicleInput.");
+                }
                 if(source.AllowsHardwareDriving&&Press(s.recenter))seat.xrMode.RecenterSeatedView();
             }
+            else if(!ConsumedSeatInput&&Press(s.ignition)&&flow!=null&&!flow.mainMenu)
+                UniversityStation.Note("MOZA START rejected: "+flow.State+", vehicle control lock="+(source.vehicleInput==null||source.vehicleInput.ControlsLocked));
             else if(!ConsumedSeatInput&&Press(s.pause)&&flow!=null&&!flow.mainMenu)
             {ConsumedSeatInput=true;flow.Handle(MenuAction.Back);previous=frame;return;}
             var numbers=new[]{s.seatToggle,s.menu[0],s.menu[1],s.menu[2],s.menu[3],s.seatUp,s.seatDown,s.menu[4],s.seatReset,s.menu[5]};

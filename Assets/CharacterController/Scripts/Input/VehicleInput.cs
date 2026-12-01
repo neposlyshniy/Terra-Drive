@@ -58,7 +58,9 @@ namespace MotionCore.Vehicle.Input
             var command = source == null ? ReadInput() : source.ReadVehicleInput(ReadKeyboardOnly());
             if (controlLock != null) return lockedCommand;
             if (!waitForRelease) return command;
-            if (command.Throttle <= 0.02f && command.Brake <= 0.02f && Mathf.Abs(command.Steer) <= 0.1f && !command.Handbrake)
+            bool released = command.Throttle <= 0.02f && !command.Handbrake &&
+                (AllowsHardwareDriving || command.Brake <= 0.02f && Mathf.Abs(command.Steer) <= 0.1f);
+            if (released)
                 waitForRelease = false;
             return ParkedInput(); // one final neutral step before normal driving
         }

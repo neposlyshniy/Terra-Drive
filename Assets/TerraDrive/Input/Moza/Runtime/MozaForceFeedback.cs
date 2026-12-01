@@ -20,6 +20,7 @@ namespace TerraDrive.Input.Moza
         private double sampledAt;
         public float NormalizedForce => output;
         public bool Armed { get; private set; }
+        public string LastStopReason { get; private set; }
 
         internal static void Attach(GameFlow owner)
         {
@@ -75,14 +76,16 @@ namespace TerraDrive.Input.Moza
             return traction * Mathf.Clamp01(hit.force / 1000f) * Mathf.Lerp(1f, .25f, Mathf.InverseLerp(.15f, 1.2f, slip));
         }
 
-        // Deliberate per-run operator action. No scene, option or startup path calls it.
+        // The station coordinator calls this only after the separate bench approval and rest checks.
         public bool ArmAfterBenchApproval(float maximum, bool invertPolarity)
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            if (Armed || !Permitted() || !float.IsFinite(maximum) || maximum <= 0f || maximum > .1f) return false;
+            if (Armed || !Permitted() || !hasSample || MotionClock.Now - sampledAt > .1 ||
+                !float.IsFinite(maximum) || maximum <= 0f || maximum > .1f) return false;
             window = GetActiveWindow();
             if (window == IntPtr.Zero || window != GetForegroundWindow()) return false;
             strength = invertPolarity ? -maximum : maximum;
+            LastStopReason = null;
             Armed = true;
             return true;
 #else
@@ -113,13 +116,18 @@ namespace TerraDrive.Input.Moza
             double now = MotionClock.Now;
             if (!Permitted() || !hasSample || now - sampledAt > .1 || window != GetForegroundWindow())
             {
+                LastStopReason = "Driving context, focus or fresh force sample lost";
                 Disarm();
                 return;
             }
             if (now < nextWrite) return;
             nextWrite = now + .02;
             int force = Mathf.RoundToInt(Mathf.Clamp(output, -1f, 1f) * strength * 10000f);
-            if (!flow.menuInput.source.WriteForce(window, force, now)) Disarm();
+            if (!flow.menuInput.source.WriteForce(window, force, now))
+            {
+                LastStopReason = "MOZA SDK rejected force effect: " + flow.menuInput.source.Error;
+                Disarm();
+            }
         }
 #endif
         private void OnApplicationFocus(bool focused) { if (!focused) Disarm(); }

@@ -132,7 +132,7 @@ namespace ThrustmasterT16000M
             if (T16000MInput.InvertThrottle)
                 throttle = 1f - throttle;
 
-            T16000MInput.LongitudinalRaw = _stick != null ? _stick.ReadUnprocessedValue().y : 0f;
+            T16000MInput.LongitudinalRaw = _stick != null ? _stick.ReadUnprocessedValue().y : float.NaN;
             float y = ApplyDeadzone(stick.y, T16000MInput.StickDeadzone);
 
             T16000MInput.SetAxes(

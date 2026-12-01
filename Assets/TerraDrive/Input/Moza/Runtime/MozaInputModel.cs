@@ -128,12 +128,15 @@ namespace TerraDrive.Input.Moza
             var command = target == DrivingInputSource.Keyboard ? keyboard : target == DrivingInputSource.MOZA ? wheel : default;
             if (WaitingForRelease)
             {
-                if (target != DrivingInputSource.None && Released(command)) WaitingForRelease = false;
+                if (target == DrivingInputSource.MOZA && ThrottleReleased(command) ||
+                    target == DrivingInputSource.Keyboard && Released(command)) WaitingForRelease = false;
                 return default;
             }
             return command;
         }
-        public static bool Released(CarInput input) => input.Throttle <= 0.02f && input.Brake <= 0.02f && Mathf.Abs(input.Steer) <= 0.1f && !input.Handbrake;
+        // Steering and the service brake cannot initiate traction. Both are usable on handoff.
+        public static bool ThrottleReleased(CarInput input) => input.Throttle <= 0.02f && !input.Handbrake;
+        public static bool Released(CarInput input) => ThrottleReleased(input) && input.Brake <= 0.02f && Mathf.Abs(input.Steer) <= 0.1f;
     }
 
     public interface IMozaInputDevice : IDisposable

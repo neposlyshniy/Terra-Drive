@@ -70,6 +70,7 @@ namespace TerraDrive.Input.Moza.Editor
                 var raw = device.Poll(100); Check("SDK signed-axis mapping", raw.Connected && raw.Steering == -1 && raw.Throttle == 1 && raw.Brake == 0 && raw.HandbrakeButton);
                 var other = new WindowsMozaDevice(new FakeSdk()); Check("second SDK owner rejected", !other.Start()); other.Dispose();
                 api.Code = mozaAPI.ERRORCODE.COLLECTIONCYCLEDATALOSS; Check("cycle-loss axis contract from vendor", device.Poll(100).Connected);
+                Check("SDK signed counts exposed for hardware diagnostics",device.RawSteeringCount==-32768&&device.RawThrottleCount==32767&&device.RawBrakeCount==-32768);
                 api.Code = mozaAPI.ERRORCODE.NODEVICES; Check("SDK disconnect does not return cached gas", !device.Poll(100).Connected);
                 api.ThrowRead = true; Check("SDK read exception closes session", !device.Poll(100).Connected && device.State == MozaDeviceState.Faulted && api.Removes == 1 && !WindowsMozaDevice.HasOwner);
                 device.Dispose(); Check("cleanup idempotent", api.Removes == 1);
