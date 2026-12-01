@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0fb3231a078441c81b460beacf632b1, type: 3}
+  m_Name: CollisionAudioLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Environment.CollisionAudioLibrary
+  wood:
+  - {fileID: 8300000, guid: e015cb10461748f989cfbd3e19ded8ce, type: 3}
+  - {fileID: 8300000, guid: 38fe499c020942ce89b82ab9d126b097, type: 3}
+  - {fileID: 8300000, guid: 0aebea71274147dd9aa090287388ded7, type: 3}
+  rock:
+  - {fileID: 8300000, guid: 244c25b6934146859d329ca221d803cc, type: 3}
+  - {fileID: 8300000, guid: 723cef418e994a48a3b40f8e4b6f520f, type: 3}
+  - {fileID: 8300000, guid: 03423efa3509414b865af1b23c598aec, type: 3}
+  earth:
+  - {fileID: 8300000, guid: 0a6208cce71d4b7c888665942b5353c0, type: 3}
+  - {fileID: 8300000, guid: b843db4a204544d9901d9907955b9fa2, type: 3}
+  body:
+  - {fileID: 8300000, guid: b843db4a204544d9901d9907955b9fa2, type: 3}
+  - {fileID: 8300000, guid: adbaafa124d405c47ae5ba367841c7db, type: 3}

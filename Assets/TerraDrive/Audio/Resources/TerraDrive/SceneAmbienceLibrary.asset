@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f26ef2eec4452fe42b0a9e2a06da4a03, type: 3}
   m_Name: SceneAmbienceLibrary
   m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Game.SceneAmbienceLibrary
-  menuMusic: {fileID: 8300000, guid: 45b9ce138f3c6d947bd16ae5651bd43c, type: 3}
-  musicGain: 0.27
+  menuMusic: {fileID: 8300000, guid: 6524a4722a9d48fcb6340161fa8f0747, type: 3}
+  musicGain: 0.22
   profiles:
   - sceneName: Level01_ForestValley
     layers:

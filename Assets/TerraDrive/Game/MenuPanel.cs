@@ -243,11 +243,12 @@ namespace TerraDrive.Game
                     {
                         Set(row.transform,new Vector2(260,compactSettings?250-item*84:180-item*145),
                             new Vector2(920,compactSettings?76:123));item++;
-                        Set(row.title.rectTransform,new Vector2(-30,compactSettings?(option.progress>=0?16:0):option.progress>=0?30:15),
-                            new Vector2(870,compactSettings?42:68));row.title.fontSize=compactSettings?34:37;
+                        bool textValue = option.progress < 0 && !string.IsNullOrEmpty(option.value);
+                        Set(row.title.rectTransform,new Vector2(textValue?-152:-30,compactSettings?(option.progress>=0?16:0):option.progress>=0?30:15),
+                            new Vector2(textValue?626:870,compactSettings?42:68));row.title.fontSize=compactSettings?34:37;
                         Set(row.caption.rectTransform,new Vector2(-10,-28),new Vector2(870,54));row.caption.fontSize=23;
                         float sliderY = compactSettings ? -20 : -31;
-                        Set(row.value.rectTransform,new Vector2(365,option.progress>=0?sliderY:10),new Vector2(150,48));row.value.fontSize=31;
+                        Set(row.value.rectTransform,new Vector2(textValue?311:365,option.progress>=0?sliderY:10),new Vector2(textValue?258:150,48));row.value.fontSize=31;
                         Set(row.track.rectTransform,new Vector2(-75,sliderY),new Vector2(690,10));
                         Set(row.progress.rectTransform,new Vector2(-75,sliderY),new Vector2(690,10));
                         Set(row.knob.rectTransform,new Vector2(-420+690*Mathf.Clamp01(option.progress),sliderY),new Vector2(23,23));

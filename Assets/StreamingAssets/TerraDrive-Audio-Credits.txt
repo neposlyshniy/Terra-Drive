@@ -1,0 +1,31 @@
+Terra Drive — audio credits
+
+'Wanderlust' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+Original: https://www.scottbuckley.com.au/library/wanderlust/
+License: https://creativecommons.org/licenses/by/4.0/
+Use: Main menu and route selection. Terra Drive loop edits: trimmed, crossfaded,
+and exported as PCM WAV.
+
+Wood Hitting wood.wav — worthahep88
+https://freesound.org/people/worthahep88/sounds/319213/
+Use: Wood 1–3, collisions with trunks, logs and wooden props.
+
+Rocks - hits — JoseDu
+https://freesound.org/people/JoseDu/sounds/328926/
+Use: Rock 1–3, collisions with rocks and boulders.
+
+Single Rock hit Dirt.wav — worthahep88
+https://freesound.org/people/worthahep88/sounds/319222/
+Use: Earth 1, pronounced chassis contacts with the ground.
+
+Heavy Metal Thud on Ground — 7of9Designs
+https://freesound.org/people/7of9Designs/sounds/640204/
+Use: Body and earth 1, a heavier ground hit and alternate chassis impact.
+
+All four Freesound recordings above are released under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Edits: excerpts cut from the recordings, made mono, with gain and edge fades.
+
+Already imported project audio
+Vehicle_Essentials — Vehicle_Car_Trunk_Close_Impact.wav
+Use: alternate metal/chassis impact. Existing project asset and license.

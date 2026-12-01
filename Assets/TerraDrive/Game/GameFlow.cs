@@ -29,6 +29,12 @@ namespace TerraDrive.Game
         private Screen screen, settingsParent, messageParent;
         private int bindingCapture = -1, settingsTab;
         private bool initialized, stopReported;
+        private const double FinishMenuDelay = 2.0;
+        private double finishMenuReadyAt;
+        private bool finishMenuShownReady;
+        private bool FinishOptionsAvailable =>
+            (State == FlowState.Finishing || State == FlowState.Finished) &&
+            Time.unscaledTimeAsDouble >= finishMenuReadyAt;
         private float statusAfter;
         private readonly string[] actions = { "Вверх", "Вниз", "Влево", "Вправо", "Подтверждение", "Назад / отмена" };
 
@@ -48,7 +54,13 @@ namespace TerraDrive.Game
             State = mainMenu ? FlowState.MainMenu : FlowState.Driving;
             SceneAmbience.Attach(this);
             if (mainMenu) ShowMain();
-            else { panel.UseCockpitMaterial(); panel.Hide(); MozaForceFeedback.Attach(this); }
+            else
+            {
+                panel.UseCockpitMaterial();
+                panel.Hide();
+                MozaForceFeedback.Attach(this);
+                TerraDrive.Environment.VehicleCollisionAudio.Attach(vehicleStop.vehicle);
+            }
             initialized = true;
             if (mainMenu) FadeIn();
             // The existing XR owner completes its own initialization first.
@@ -157,7 +169,7 @@ namespace TerraDrive.Game
         private void ReturnFromLevels()
         {
             if (mainMenu) ShowMain();
-            else if (State == FlowState.Finished) ShowFinish();
+            else if (FinishOptionsAvailable) ShowFinish();
             else ShowPause();
         }
         private void Settings(Screen parent) { settingsParent = parent; settingsTab = 0; ShowSettings(); }
@@ -372,6 +384,7 @@ namespace TerraDrive.Game
         {
             if (State != FlowState.Driving || CurrentLevel < 0 || vehicleStop == null || !vehicleStop.Begin(runOut, stopTarget))
                 return false;
+            finishMenuReadyAt = Time.unscaledTimeAsDouble + FinishMenuDelay;
             Store.Complete(CurrentLevel);
             State = FlowState.Finishing;
             stopReported = false;
@@ -384,7 +397,8 @@ namespace TerraDrive.Game
         {
             screen = Screen.Finish;
             int next = CurrentLevel + 1;
-            bool ready = vehicleStop.Stopped;
+            bool ready = FinishOptionsAvailable;
+            finishMenuShownReady = ready;
             bool last = next >= catalog.levels.Length;
             string heading = last && Store.GameCompleted ? "ИГРА ПРОЙДЕНА!" : "МАРШРУТ ЗАВЕРШЁН!";
             panel.Show(heading, "", catalog.levels[CurrentLevel].title, new[]
@@ -416,12 +430,13 @@ namespace TerraDrive.Game
                 statusAfter = Time.unscaledTime + .5f;
                 panel.SetHelp(InputStatus());
             }
+            if (initialized && screen == Screen.Finish && !finishMenuShownReady && FinishOptionsAvailable)
+                ShowFinish();
             if (!initialized || vehicleStop == null || stopReported || !vehicleStop.Stopped) return;
             stopReported = true;
             if (State == FlowState.Pausing) State = FlowState.Paused;
             if (State == FlowState.Finishing) State = FlowState.Finished;
             if (screen == Screen.Pause) ShowPause();
-            if (screen == Screen.Finish) ShowFinish();
         }
         private void FadeIn()
         {
@@ -464,7 +479,7 @@ namespace TerraDrive.Game
         }
         private void Back()
         {
-            if (screen != Screen.Finish || State == FlowState.Finished) panel.PlayConfirmation();
+            if (screen != Screen.Finish || FinishOptionsAvailable) panel.PlayConfirmation();
             switch (screen)
             {
                 case Screen.Main: ShowQuit(); break;
@@ -472,7 +487,7 @@ namespace TerraDrive.Game
                 case Screen.Settings: CloseSettings(); break;
                 case Screen.Bindings: Store.Save(); ShowSettings(); break;
                 case Screen.Pause: Resume(); break;
-                case Screen.Finish: if (State == FlowState.Finished) ShowLevels(); break;
+                case Screen.Finish: if (FinishOptionsAvailable) ShowLevels(); break;
                 case Screen.Message: ShowScreen(messageParent); break;
                 case Screen.Quit: ShowMain(); break;
                 case Screen.ResetAudio: ShowSettings(9); break;
@@ -491,7 +506,7 @@ namespace TerraDrive.Game
         }
         private void Load(string path)
         {
-            if (!mainMenu && !vehicleStop.Stopped) return;
+            if (!mainMenu && !FinishOptionsAvailable && !vehicleStop.Stopped) return;
             Store.Save();
             State = FlowState.Loading;
             transfer.Load(path, view, panel);
