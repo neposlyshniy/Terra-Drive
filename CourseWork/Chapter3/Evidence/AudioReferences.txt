@@ -1,0 +1,33 @@
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | dryEarth | Assets/TerraDrive/Audio/Road/Dry earth.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | dampEarth | Assets/TerraDrive/Audio/Road/Damp earth.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | gravel | Assets/TerraDrive/Audio/Road/Gravel and stone.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | mud | Assets/TerraDrive/Audio/Road/Mud.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | deepMud | Assets/TerraDrive/Audio/Road/Deep mud.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | grass | Assets/TerraDrive/Audio/Road/Grass and scrub.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | water | Assets/TerraDrive/Audio/Road/Water roll.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | waterEntry.Array.data[0] | Assets/TerraDrive/Audio/Road/Water enter 1.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | waterEntry.Array.data[1] | Assets/TerraDrive/Audio/Road/Water enter 2.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | waterEntry.Array.data[2] | Assets/TerraDrive/Audio/Road/Water enter 3.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | waterExit.Array.data[0] | Assets/TerraDrive/Audio/Road/Water exit 1.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | waterExit.Array.data[1] | Assets/TerraDrive/Audio/Road/Water exit 2.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/TireSurfaceLibrary.asset | waterExit.Array.data[2] | Assets/TerraDrive/Audio/Road/Water exit 3.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | menuMusic | Assets/TerraDrive/Audio/Ambience/Wanderlust - menu loop.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[0].layers.Array.data[0].clip | Assets/TerraDrive/Audio/Ambience/Forest birds.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[0].layers.Array.data[1].clip | Assets/TerraDrive/Audio/Ambience/Canopy wind.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[1].layers.Array.data[0].clip | Assets/TerraDrive/Audio/Ambience/Highland breeze.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[1].layers.Array.data[1].clip | Assets/TerraDrive/Audio/Ambience/Forest birds.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[1].layers.Array.data[2].clip | Assets/TerraDrive/Audio/Ambience/Rocky river current.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[1].layers.Array.data[3].clip | Assets/TerraDrive/Audio/Ambience/Rocky river current.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[1].layers.Array.data[4].clip | Assets/TerraDrive/Audio/Ambience/Rocky river current.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[2].layers.Array.data[0].clip | Assets/TerraDrive/Audio/Ambience/Canopy wind.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/SceneAmbienceLibrary.asset | profiles.Array.data[2].layers.Array.data[1].clip | Assets/TerraDrive/Audio/Ambience/Woodland after the shower.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | wood.Array.data[0] | Assets/TerraDrive/Audio/Collision/Wood 1.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | wood.Array.data[1] | Assets/TerraDrive/Audio/Collision/Wood 2.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | wood.Array.data[2] | Assets/TerraDrive/Audio/Collision/Wood 3.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | rock.Array.data[0] | Assets/TerraDrive/Audio/Collision/Rock 1.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | rock.Array.data[1] | Assets/TerraDrive/Audio/Collision/Rock 2.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | rock.Array.data[2] | Assets/TerraDrive/Audio/Collision/Rock 3.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | earth.Array.data[0] | Assets/TerraDrive/Audio/Collision/Earth 1.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | earth.Array.data[1] | Assets/TerraDrive/Audio/Collision/Body and earth 1.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | body.Array.data[0] | Assets/TerraDrive/Audio/Collision/Body and earth 1.wav
+Assets/TerraDrive/Audio/Resources/TerraDrive/CollisionAudioLibrary.asset | body.Array.data[1] | Assets/Vehicle_Essentials/Vehicle_Car/Vehicle_Car_Trunk/Vehicle_Car_Trunk_Close_Impact.wav

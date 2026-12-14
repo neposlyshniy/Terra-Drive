@@ -269,6 +269,7 @@ namespace TerraDrive.VR
                     trackingMissingSince = -1f;
                     TrackingRecoveryRequired = false;
                     Status = "OpenXR";
+                    Debug.Log($"Terra Drive OpenXR runtime: {OpenXRRuntime.name}, version {OpenXRRuntime.version}", this);
                     yield break;
                 }
                 yield return null;

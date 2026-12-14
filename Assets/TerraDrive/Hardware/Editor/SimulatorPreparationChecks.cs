@@ -211,7 +211,7 @@ namespace TerraDrive.Hardware.Editor
             try{if(steps.Count==0)return;var step=steps.Dequeue();step.action();due=EditorApplication.timeSinceStartup+step.delay;}
             catch(Exception e){Finish("FAIL "+e);}
         }
-        static void Check(string name,bool passed){checks.Add(new{name,passed,state=flow.State.ToString(),direction=car.Direction.ToString(),speed=car.SpeedKph,axis=selector.RawAxis,selector.Status,selector.Armed,car.CurrentInput,focus=Application.isFocused,keyboardId=Keyboard.current?.deviceId,testKeyboardId=keyboard?.deviceId});if(!passed)throw new InvalidOperationException(name);}
+        static void Check(string name,bool passed){checks.Add(new{name,passed,state=flow.State.ToString(),direction=car.Direction.ToString(),speed=car.SpeedKph,axis=selector.RawAxis,selector.Status,selector.Armed,car.CurrentInput,source.CommandGate,source.DrivingFault,source.WheelAvailable,source.JoystickAvailable,source.WaitingForRelease,readyAfterFault=source.ReadyAfterFault(),flow.vehicleStop.Stopped,focus=Application.isFocused,keyboardId=Keyboard.current?.deviceId,testKeyboardId=keyboard?.deviceId});if(!passed)throw new InvalidOperationException(name);}
         static void Keys(params Key[] keys){keyboard.MakeCurrent();InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));}
         static void Button(int n){source.simulatedButtonsLow=n==0?0:1UL<<n;}
         static void Pedals(bool braking=false,bool throttle=false)

@@ -1,0 +1,23 @@
+[
+  {
+    "Current": "Assets/CharacterController/Scripts/Core/VehicleControllerBase.cs",
+    "ArchivePath": "Assets/CharacterController/Scripts/Core/VehicleControllerBase.cs",
+    "SameText": false,
+    "OriginalChars": 20503,
+    "CurrentChars": 25163
+  },
+  {
+    "Current": "Assets/CharacterController/Scripts/Controllers/BasicCarController.cs",
+    "ArchivePath": "Assets/CharacterController/Scripts/Controllers/BasicCarController.cs",
+    "SameText": false,
+    "OriginalChars": 651,
+    "CurrentChars": 3045
+  },
+  {
+    "Current": "Assets/CharacterController/Scripts/Input/VehicleInput.cs",
+    "ArchivePath": "Assets/CharacterController/Scripts/Input/VehicleInput.cs",
+    "SameText": false,
+    "OriginalChars": 4750,
+    "CurrentChars": 10084
+  }
+]

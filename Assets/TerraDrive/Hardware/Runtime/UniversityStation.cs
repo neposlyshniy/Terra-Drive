@@ -25,6 +25,7 @@ namespace TerraDrive.Hardware
         private TerraDrive.Input.T16000MDirectionSelector shifter;
         private System.Diagnostics.Process receiver;
         private bool wasMotionRunning, wasFeedbackArmed;
+        private bool receiverAvailable;
         private bool wasDriving, feedbackAttempted, motionAttempted, operatorStopped;
         private double nextReceiverCheck;
         private string feedbackGate = "Waiting for a route", motionGate = "Waiting for a route";
@@ -233,12 +234,12 @@ namespace TerraDrive.Hardware
         private bool ReceiverAvailable(string name)
         {
             double now = Time.unscaledTimeAsDouble;
-            if (now < nextReceiverCheck) return receiver != null;
+            if (now < nextReceiverCheck) return receiverAvailable;
             nextReceiverCheck = now + .25;
             try
             {
                 // Pin the original process. A replacement must wait until the next driving session.
-                if (receiver != null) return !receiver.HasExited;
+                if (receiver != null) return receiverAvailable = !receiver.HasExited;
                 using var player = System.Diagnostics.Process.GetCurrentProcess();
                 foreach (var candidate in System.Diagnostics.Process.GetProcessesByName(name))
                 {
@@ -246,7 +247,7 @@ namespace TerraDrive.Hardware
                         !candidate.HasExited) receiver = candidate;
                     else candidate.Dispose();
                 }
-                return receiver != null;
+                return receiverAvailable = receiver != null;
             }
             catch (Exception e)
             {
@@ -261,6 +262,7 @@ namespace TerraDrive.Hardware
         {
             receiver?.Dispose();
             receiver = null;
+            receiverAvailable = false;
             nextReceiverCheck = 0;
         }
 

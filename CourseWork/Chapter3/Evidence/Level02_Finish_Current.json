@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "phase": 5,
+  "entryKph": 12.629591,
+  "destination": "Level02_MountainPass",
+  "physicalTrigger": true,
+  "initialPoseAndCoverageSeeded": true,
+  "realHeadset": false,
+  "spawn": [
+    77.28845,
+    79.90411,
+    189.59201
+  ]
+}
