@@ -17,14 +17,17 @@ namespace TerraDrive.Hardware.Editor
         static XDOFTelemetryAdapter adapter;static Process receiver;static string report,pending;static double end;
         static bool waitingStop;static object stopObservations;
         static readonly List<double[]> published=new();static long lastSequence;
+        static StationChannel[] mapping;
         public static string Result {get;private set;}="Not run";
-        public static void Start()
+        public static void Start(bool configuredMapping = false)
         {
             if(!EditorApplication.isPlaying||adapter!=null)throw new InvalidOperationException("Offline Play required");
             adapter=Object.FindFirstObjectByType<XDOFTelemetryAdapter>();
             if(adapter==null||adapter.Running||adapter.hardwareOutputEnabled)throw new InvalidOperationException("Expected disabled scene adapter");
             if(adapter.StartHardware())throw new InvalidOperationException("Hardware gate failed");
             string channel="TerraDrive_XDOF_AUDIT_"+Guid.NewGuid().ToString("N");
+            mapping = configuredMapping ? StationChannel.Legacy() : null;
+            if (mapping != null) { mapping[0].source="Heave";mapping[0].scale=-.5f;mapping[0].offset=1; }
             // Start on a normal Editor callback, not during the MCP compilation stall.
             report=Path.GetFullPath(SimulatorPreparationChecks.Dir+"/"+adapter.gameObject.scene.name+"-independent-receiver.json");
             Directory.CreateDirectory(Path.GetDirectoryName(report));
@@ -52,11 +55,11 @@ namespace TerraDrive.Hardware.Editor
             if(pending!=null)
             {
                 if(f.IsFreshAt(MotionClock.Now,adapter.source.staleAfterSeconds))
-                {if(!adapter.StartDiagnostic(pending)){Finish("FAIL diagnostic start: "+adapter.Status);return;}pending=null;}
+                {if(!adapter.StartDiagnostic(pending,mapping)){Finish("FAIL diagnostic start: "+adapter.Status);return;}pending=null;}
                 else if(EditorApplication.timeSinceStartup>end)Finish("FAIL no fresh source after compilation");
                 return;
             }
-            if(f.Valid&&f.Sequence!=lastSequence){lastSequence=f.Sequence;published.Add(Enumerable.Range(0,6).Select(i=>(double)(float)f.Raw[i]).ToArray());}
+            if(f.Valid&&f.Sequence!=lastSequence){lastSequence=f.Sequence;var row=Enumerable.Range(0,6).Select(i=>(double)(float)f.Raw[i]).ToArray();if(mapping!=null)row[0]=(float)(f.Raw.Heave*-.5+1);published.Add(row);}
             if(receiver!=null&&receiver.HasExited)
             {
                 try
@@ -69,7 +72,7 @@ namespace TerraDrive.Hardware.Editor
                     if(receiver.ExitCode!=0||!finite||matches<5||packets<20)throw new InvalidOperationException("Independent receiver did not match live source: "+matches+" / "+packets);
                     // Source disable closes the actual adapter, without touching the buggy body.
                     adapter.source.enabled=false;waitingStop=true;end=EditorApplication.timeSinceStartup+2;
-                    stopObservations=new{matches,received=received.Length,packets,finite,hardwareMapOpened=false};
+                    stopObservations=new{matches,received=received.Length,packets,finite,mappingApplied=mapping!=null,hardwareMapOpened=false};
                 }
                 catch(Exception e){Finish("FAIL "+e);}
                 return;

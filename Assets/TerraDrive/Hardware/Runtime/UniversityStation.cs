@@ -11,12 +11,38 @@ using UnityEngine.SceneManagement;
 
 namespace TerraDrive.Hardware
 {
-    // The ordinary Windows executable owns diagnostics and the two independently approved outputs.
+    // The ordinary Windows executable owns diagnostics and the approved platform output. FFB is disabled.
     [DefaultExecutionOrder(500)]
     public sealed class UniversityStation : MonoBehaviour
     {
         internal static UniversityStationProfile Profile { get; private set; }
         internal static bool UsesFileCalibration { get; private set; }
+        internal static UniversityStation Active { get; private set; }
+        internal static StationApprovalStore ApprovalStore { get; private set; }
+        internal static bool SetupMode { get; private set; }
+        bool setupDismissed;
+        double nextSetupOffer;
+        internal void BeginSetup() { SetupMode = true; feedback?.Disarm(); motion?.StopOutput(); }
+        internal void EndSetup()
+        {
+            feedback?.Disarm(); motion?.StopOutput(); SetupMode = false; setupDismissed = true;
+            feedbackAttempted = motionAttempted = false;
+        }
+        internal GameFlow Flow => flow;
+        internal MozaForceFeedback Feedback => feedback;
+        internal XDOFTelemetryAdapter Motion => motion;
+        internal bool CanStartTrial => stationAuthorized && !operatorStopped && flow != null && flow.DrivingOutputsAllowed &&
+            flow.menuInput.source.PhysicalControlsReady && ReadyAtRest(flow.menuInput.source) && Application.isFocused;
+        internal bool SafeTrialContext => stationAuthorized && !operatorStopped && flow != null && flow.DrivingOutputsAllowed &&
+            flow.menuInput.source.PhysicalControlsReady && Application.isFocused && flow.vehicleStop.vehicle.SpeedKph <= 3f;
+        internal string ReceiverFingerprint { get; private set; }
+        internal bool TrialReceiverAvailable => Profile?.motion != null && ReceiverAvailable(Profile.motion.receiverProcessName) &&
+            !string.IsNullOrWhiteSpace(ReceiverFingerprint);
+        internal void SaveDraft()
+        {
+            ApprovalStore.SaveConfiguration();
+            stationAuthorized = stationLease != null && ApprovalStore.Error == null;
+        }
         private static System.Threading.Mutex stationLease;
         private static bool stationAuthorized, explicitlyRequiresVr;
         private GameFlow flow;
@@ -38,6 +64,7 @@ namespace TerraDrive.Hardware
         private static void ResetSession()
         {
             Profile = null;
+            Active = null; ApprovalStore = null; SetupMode = false;
             UsesFileCalibration = false;
             stationAuthorized = explicitlyRequiresVr = false;
         }
@@ -47,6 +74,7 @@ namespace TerraDrive.Hardware
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             explicitlyRequiresVr = Array.IndexOf(System.Environment.GetCommandLineArgs(), "-terra-vr") >= 0;
+            SetupMode = Array.IndexOf(System.Environment.GetCommandLineArgs(), "-terra-hardware-setup") >= 0;
             var path = Path.Combine(Path.GetDirectoryName(Application.dataPath), "University-Hardware.json");
             try
             {
@@ -57,24 +85,27 @@ namespace TerraDrive.Hardware
                     stationLease = null;
                     throw new InvalidOperationException("Another University session is already open.");
                 }
-                Profile = JsonUtility.FromJson<UniversityStationProfile>(File.ReadAllText(path));
-                if (Profile == null || Profile.schema != 1)
-                    throw new FormatException("Expected University-Hardware.json schema 1.");
-                stationAuthorized = Profile.IsApprovedComputer(System.Environment.MachineName);
-                Note(stationAuthorized ? "Bench profile matches this computer." : "No bench approval for this computer. FFB and 4DOF locked.");
+                ApprovalStore = new StationApprovalStore(path, Path.Combine(Application.persistentDataPath, "Hardware", "Approvals-v2.json"), SystemInfo.deviceUniqueIdentifier);
+                ApprovalStore.Load(); Profile = ApprovalStore.Configuration;
+                stationAuthorized = ApprovalStore.Error == null;
+                Note("Automatic local approval receipts. Setup mode: " + SetupMode + ". " + (ApprovalStore.Error ?? "Unverified outputs remain locked."));
+                Note("Operator receipts: " + ApprovalStore.ReceiptPath);
             }
             catch (Exception e)
             {
                 Note("Using built-in input defaults. FFB and 4DOF locked. Bench profile: " + e.Message);
                 Profile = null;
+                ApprovalStore = null;
             }
             var root = new GameObject("University station");
             DontDestroyOnLoad(root);
-            root.AddComponent<UniversityStation>();
+            Active = root.AddComponent<UniversityStation>();
+            if (SetupMode && ApprovalStore != null) root.AddComponent<HardwareCommissioning>();
             var scenes = new string[SceneManager.sceneCountInBuildSettings];
             for (int i = 0; i < scenes.Length; i++) scenes[i] = SceneUtility.GetScenePathByBuildIndex(i);
             Note("OFF at launch. Packaged scenes: " + string.Join(", ", scenes));
             Note("Automatic hardware diagnostics. Player log: " + Application.consoleLogPath);
+            Note(ForceFeedbackPolicy.Reason);
 #endif
         }
 
@@ -95,6 +126,7 @@ namespace TerraDrive.Hardware
         private void OnDisable() => SceneManager.sceneLoaded -= BindScene;
         private void OnDestroy()
         {
+            if (Active == this) Active = null;
             ForgetReceiver();
             if (stationLease == null) return;
             stationLease.ReleaseMutex();
@@ -133,6 +165,16 @@ namespace TerraDrive.Hardware
                 if (shifter == null) shifter = car.GetComponent<TerraDrive.Input.T16000MDirectionSelector>();
             }
             LogButtons(source);
+            if (!SetupMode && !setupDismissed && flow.mainMenu && Profile != null && ApprovalStore != null && Time.unscaledTimeAsDouble >= nextSetupOffer)
+            {
+                nextSetupOffer = Time.unscaledTimeAsDouble + 1;
+                bool receiverReady = ReceiverAvailable(Profile.motion.receiverProcessName);
+                if (!ApprovalStore.Approved(true, ReceiverFingerprint) && (source.WheelAvailable || receiverReady))
+                {
+                    var setup = GetComponent<HardwareCommissioning>() ?? gameObject.AddComponent<HardwareCommissioning>();
+                    setup.ShowOffer();
+                }
+            }
 
             var keys = Keyboard.current;
             if (keys != null && Application.isFocused && keys.f12Key.wasPressedThisFrame &&
@@ -143,6 +185,8 @@ namespace TerraDrive.Hardware
                 Note("Operator disarmed both outputs for this launch.");
             }
 
+            if (SetupMode) { feedbackGate = motionGate = "Explicit hold-to-run operator setup; automatic outputs disabled"; return; }
+
             bool driving = flow.State == GameFlow.FlowState.Driving;
             if (driving && !wasDriving)
             {
@@ -151,7 +195,7 @@ namespace TerraDrive.Hardware
             }
             wasDriving = driving;
             string gate = operatorStopped ? "Operator stop latched for this launch"
-                : !stationAuthorized || Profile == null ? "No approved bench profile for this computer"
+                : !stationAuthorized || Profile == null ? "Hardware configuration unavailable or invalid"
                 : !driving ? "No active driving session"
                 : !Application.isFocused ? "Player window is unfocused"
                 : explicitlyRequiresVr && flow.view.ActiveMode != TerraDrive.VR.VehicleXRMode.ViewMode.VirtualReality
@@ -161,7 +205,8 @@ namespace TerraDrive.Hardware
                 : null;
             if (gate != null)
             {
-                feedbackGate = motionGate = gate;
+                motionGate = gate;
+                feedbackGate = ForceFeedbackPolicy.GameOutputEnabled ? gate : ForceFeedbackPolicy.Reason;
                 if (feedback != null && feedback.Armed) feedback.Disarm();
                 if (motion != null && motion.Running) motion.StopOutput();
                 return;
@@ -183,8 +228,11 @@ namespace TerraDrive.Hardware
 
         private void UpdateFeedback(MozaDrivingInput source)
         {
+            if (!ForceFeedbackPolicy.GameOutputEnabled)
+            { feedback?.Disarm(); feedbackGate = ForceFeedbackPolicy.Reason; return; }
             var config = Profile.forceFeedback;
-            if (config?.IsApproved != true) { feedbackGate = "Operator approval and a valid force limit required"; return; }
+            config.operatorApproved = ApprovalStore?.Approved(false) == true;
+            if (config?.IsApproved != true) { feedbackGate = "Run Hardware Setup once: verified local FFB receipt required"; return; }
             if (feedback == null) { feedbackGate = "Force feedback component missing"; return; }
             if (feedback.Armed) { feedbackGate = "Running within approved force limit"; return; }
             if (feedbackAttempted) { feedbackGate = "Stopped for this driving session. " + feedback.LastStopReason; return; }
@@ -199,8 +247,15 @@ namespace TerraDrive.Hardware
         private void UpdateMotion(MozaDrivingInput source)
         {
             var config = Profile.motion;
+            bool available = ReceiverAvailable(config.receiverProcessName);
+            bool approved = available && ApprovalStore?.Approved(true, ReceiverFingerprint) == true;
+            config.operatorApproved = config.channelOrderUnitsAndSignsConfirmed = config.controllerLimitsConfirmed =
+                config.dataLossAndNeutralConfirmed = config.emergencyStopConfirmed = approved;
             if (config?.IsApproved != true)
-            { motionGate = "Verified X-DOF receiver, format, controller/profile and safety confirmations required"; return; }
+            {
+                if (motion != null && motion.Running) motion.StopOutput();
+                motionGate = "Waiting for X-DOF and verified local profile receipt; use Hardware Setup for first approval"; return;
+            }
             if (motion == null) { motionGate = "Motion adapter missing"; return; }
             if (motion.Running)
             {
@@ -225,6 +280,7 @@ namespace TerraDrive.Hardware
                 motion.dataLossResponseConfirmed = true;
             motion.confirmedXDofVersion = config.softwareVersion;
             motion.confirmedProfile = config.profile;
+            motion.outputChannels = config.channels;
             motionAttempted = true;
             if (!motion.StartHardware()) motion.hardwareOutputEnabled = false;
             motionGate = motion.Status;
@@ -241,12 +297,14 @@ namespace TerraDrive.Hardware
                 // Pin the original process. A replacement must wait until the next driving session.
                 if (receiver != null) return receiverAvailable = !receiver.HasExited;
                 using var player = System.Diagnostics.Process.GetCurrentProcess();
-                foreach (var candidate in System.Diagnostics.Process.GetProcessesByName(name))
+                var candidates = FindReceivers(name);
+                if (candidates.Length != 1)
                 {
-                    if (receiver == null && candidate.Id != player.Id && candidate.SessionId == player.SessionId &&
-                        !candidate.HasExited) receiver = candidate;
-                    else candidate.Dispose();
+                    foreach (var candidate in candidates) candidate.Dispose();
+                    return receiverAvailable = false;
                 }
+                receiver = candidates[0];
+                ReceiverFingerprint = StationApprovalStore.HashFile(receiver.MainModule.FileName);
                 return receiverAvailable = receiver != null;
             }
             catch (Exception e)
@@ -263,7 +321,40 @@ namespace TerraDrive.Hardware
             receiver?.Dispose();
             receiver = null;
             receiverAvailable = false;
+            ReceiverFingerprint = null;
             nextReceiverCheck = 0;
+        }
+
+        internal static System.Diagnostics.Process[] FindReceivers(string preferred)
+        {
+            using var self = System.Diagnostics.Process.GetCurrentProcess();
+            var found = new System.Collections.Generic.List<System.Diagnostics.Process>();
+            foreach (var process in System.Diagnostics.Process.GetProcesses())
+            {
+                try
+                {
+                    bool match = string.IsNullOrWhiteSpace(preferred)
+                        ? process.ProcessName.IndexOf("xdof", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                          process.ProcessName.IndexOf("x-dof", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                          process.MainWindowTitle.IndexOf("X-DOF", StringComparison.OrdinalIgnoreCase) >= 0
+                        : string.Equals(process.ProcessName, preferred, StringComparison.OrdinalIgnoreCase);
+                    if (match && process.Id != self.Id && process.SessionId == self.SessionId && !process.HasExited)
+                    { found.Add(process); continue; }
+                }
+                catch { }
+                process.Dispose();
+            }
+            return found.ToArray();
+        }
+
+        internal bool PrepareReceiver()
+        {
+            if (Profile?.motion == null) return false;
+            if (!ReceiverAvailable(Profile.motion.receiverProcessName)) return false;
+            if (string.IsNullOrWhiteSpace(Profile.motion.receiverProcessName)) Profile.motion.receiverProcessName = receiver.ProcessName;
+            if (string.IsNullOrWhiteSpace(Profile.motion.softwareVersion))
+                Profile.motion.softwareVersion = receiver.MainModule.FileVersionInfo.FileVersion;
+            return true;
         }
 
         private void LateUpdate()

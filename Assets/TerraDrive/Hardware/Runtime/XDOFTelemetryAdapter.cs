@@ -22,9 +22,16 @@ namespace TerraDrive.Hardware
         public long Packets=>sender?.PacketsWritten??0;
         public string Error=>sender?.LastError;
         public long SourceSequence {get;private set;}
+        public MotionChannels LastOutput {get;private set;}
+        public bool SessionClosed => sender == null && owner != this && hardwareLease == null;
         MotionTelemetrySender sender;
         Mutex hardwareLease;
         bool hardware;
+        bool operatorTrial;
+        bool diagnosticMapping;
+        [NonSerialized] public StationChannel[] outputChannels;
+        readonly StationChannelProcessor channelProcessor = new StationChannelProcessor();
+        double lastMappedAt;
         GameFlow flow;
         static XDOFTelemetryAdapter owner;
         static MotionTelemetrySender closingWriter;
@@ -38,10 +45,13 @@ namespace TerraDrive.Hardware
                 if (flow != null) break;
             }
         }
-        public bool StartDiagnostic(string privateChannel)
+        public bool StartDiagnostic(string privateChannel, StationChannel[] mapping = null)
         {
             // Factory validates a private GUID before any memory or thread is opened.
             var candidate=MotionTelemetrySender.CreateDiagnosticSender(privateChannel);
+            if (mapping != null && !StationChannelProcessor.Valid(mapping)) { candidate.Dispose(); Status="Invalid diagnostic mapping";return false; }
+            diagnosticMapping = mapping != null;
+            if (mapping != null) outputChannels = mapping;
             return StartWriter(candidate,false);
         }
         public bool StartHardware()
@@ -53,14 +63,28 @@ namespace TerraDrive.Hardware
             {Status="Hardware blocked: enable and confirm X-DOF format, profile and data-loss policy first";return false;}
             if (flow == null || !flow.DrivingOutputsAllowed || !flow.menuInput.source.PhysicalControlsReady)
             {Status="Hardware blocked: active route and live physical controls required";return false;}
+            return StartHardwareWriter();
+        }
+        internal bool StartOperatorTrial()
+        {
+            if (Application.platform != RuntimePlatform.WindowsPlayer || !UniversityStation.SetupMode ||
+                HardwareCommissioning.Active?.MotionTrialAuthorized != true)
+            { Status = "No current explicit operator hold authorization"; return false; }
+            operatorTrial = true;
+            if (StartHardwareWriter()) return true;
+            operatorTrial = false; return false;
+        }
+        bool StartHardwareWriter()
+        {
             if(sender!=null||owner!=null||closingWriter?.WorkerAlive==true){Status="Another writer/session is active";return false;}
+            if (outputChannels != null && !StationChannelProcessor.Valid(outputChannels)) { Status="Invalid output channel mapping";return false; }
             try
             {
                 hardwareLease=new Mutex(true,"TerraDrive_XDOF_ProductionWriter",out bool created);
                 if(!created){hardwareLease.Dispose();hardwareLease=null;Status="Another application owns the hardware writer";return false;}
                 return StartWriter(new MotionTelemetrySender(),true);
             }
-            catch(Exception e){Status=e.Message;ReleaseLease();return false;}
+            catch(Exception e){StopOutput();Status=e.Message;return false;}
         }
         bool StartWriter(MotionTelemetrySender candidate,bool real)
         {
@@ -69,6 +93,7 @@ namespace TerraDrive.Hardware
             if(!TryFrame(out var frame))
             {candidate.Dispose();Status="Start rejected: no fresh vehicle sample";if(real)ReleaseLease();return false;}
             owner=this;hardware=real;sender=candidate;sender.RequireFreshSamples=true;
+            channelProcessor.Reset(); lastMappedAt=frame.Timestamp-.02;
             Publish(frame);sender.Start();Status=real?"HARDWARE writer requested — no receiver acknowledgement":"Private 48-byte diagnostic writer";
             return true;
         }
@@ -82,13 +107,18 @@ namespace TerraDrive.Hardware
         void Publish(MotionFrame frame)
         {
             var v=frame.Raw;
+            if ((hardware || diagnosticMapping) && outputChannels != null && !channelProcessor.Process(v, outputChannels, frame.Timestamp-lastMappedAt, out v))
+                throw new InvalidOperationException("Invalid transformed X-DOF sample");
+            lastMappedAt=frame.Timestamp;
+            LastOutput=v;
             sender.Publish((float)v[0],(float)v[1],(float)v[2],(float)v[3],(float)v[4],(float)v[5],frame.Timestamp,source.staleAfterSeconds);
             SourceSequence=frame.Sequence;
         }
         void LateUpdate()
         {
             if(sender==null)return;
-            if(hardware&&(!hardwareOutputEnabled||!formatAndUnitsConfirmed||!profileAndSignsConfirmed||!dataLossResponseConfirmed))
+            if(hardware&&(operatorTrial ? HardwareCommissioning.Active?.MotionTrialAuthorized != true :
+                !hardwareOutputEnabled||!formatAndUnitsConfirmed||!profileAndSignsConfirmed||!dataLossResponseConfirmed))
             {StopOutput();Status="Hardware authorization removed";return;}
             if(!TryFrame(out var frame)){StopOutput();Status="Stopped: missing, paused, stale or unfocused source";return;}
             if(!sender.IsSending)
@@ -98,11 +128,13 @@ namespace TerraDrive.Hardware
                 Status = "Writer stopped: " + error;
                 return;
             }
-            if(frame.Sequence!=SourceSequence)Publish(frame);
+            if(frame.Sequence!=SourceSequence)
+                try { Publish(frame); } catch (Exception e) { StopOutput(); Status=e.Message; }
         }
         public void StopOutput()
         {
             hardwareOutputEnabled=false;
+            operatorTrial=false;
             sender?.Dispose();
             if(sender?.WorkerAlive==true){closingWriter=sender;Status="Writer is still closing; new sessions are blocked";return;}
             closingWriter=null;sender=null;hardware=false;SourceSequence=0;

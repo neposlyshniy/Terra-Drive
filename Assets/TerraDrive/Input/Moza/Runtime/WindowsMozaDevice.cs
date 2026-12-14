@@ -43,6 +43,7 @@ namespace TerraDrive.Input.Moza
 
         internal bool WriteForce(IntPtr window, int magnitude, double now)
         {
+            if (!ForceFeedbackPolicy.GameOutputEnabled) return false;
             if (api is not NativeMozaSdkApi || !IsStarted || State != MozaDeviceState.Connected || window == IntPtr.Zero)
                 return false;
             try
@@ -75,6 +76,7 @@ namespace TerraDrive.Input.Moza
 
         internal void StopForce()
         {
+            if (!ForceFeedbackPolicy.GameOutputEnabled) return;
             var effect = force;
             force = null;
             if (effect == null) return;

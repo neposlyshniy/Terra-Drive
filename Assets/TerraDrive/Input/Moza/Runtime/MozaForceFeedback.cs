@@ -21,6 +21,8 @@ namespace TerraDrive.Input.Moza
         public float NormalizedForce => output;
         public bool Armed { get; private set; }
         public string LastStopReason { get; private set; }
+        public long SuccessfulWrites { get; private set; }
+        public long NonzeroWrites { get; private set; }
 
         internal static void Attach(GameFlow owner)
         {
@@ -79,6 +81,7 @@ namespace TerraDrive.Input.Moza
         // The station coordinator calls this only after the separate bench approval and rest checks.
         public bool ArmAfterBenchApproval(float maximum, bool invertPolarity)
         {
+            if (!ForceFeedbackPolicy.GameOutputEnabled) { Armed = false; LastStopReason = ForceFeedbackPolicy.Reason; return false; }
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             if (Armed || !Permitted() || !hasSample || MotionClock.Now - sampledAt > .1 ||
                 !float.IsFinite(maximum) || maximum <= 0f || maximum > .1f) return false;
@@ -87,6 +90,7 @@ namespace TerraDrive.Input.Moza
             strength = invertPolarity ? -maximum : maximum;
             LastStopReason = null;
             Armed = true;
+            SuccessfulWrites = NonzeroWrites = 0;
             return true;
 #else
             return false;
@@ -96,7 +100,7 @@ namespace TerraDrive.Input.Moza
         public void Disarm()
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            if (Armed && flow != null) flow.menuInput.source.StopForce();
+            if (ForceFeedbackPolicy.GameOutputEnabled && Armed && flow != null) flow.menuInput.source.StopForce();
 #endif
             Armed = false;
         }
@@ -112,6 +116,7 @@ namespace TerraDrive.Input.Moza
 
         private void LateUpdate()
         {
+            if (!ForceFeedbackPolicy.GameOutputEnabled) { Armed = false; return; }
             if (!Armed) return;
             double now = MotionClock.Now;
             if (!Permitted() || !hasSample || now - sampledAt > .1 || window != GetForegroundWindow())
@@ -128,6 +133,7 @@ namespace TerraDrive.Input.Moza
                 LastStopReason = "MOZA SDK rejected force effect: " + flow.menuInput.source.Error;
                 Disarm();
             }
+            else { SuccessfulWrites++; if (force != 0) NonzeroWrites++; }
         }
 #endif
         private void OnApplicationFocus(bool focused) { if (!focused) Disarm(); }

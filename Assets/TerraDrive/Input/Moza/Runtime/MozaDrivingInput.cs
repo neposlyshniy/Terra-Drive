@@ -60,7 +60,7 @@ namespace TerraDrive.Input.Moza
         public bool PhysicalControlsReady => AllowsHardwareDriving && JoystickAvailable && backend == MozaBackend.WindowsSdk;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
         internal bool WriteForce(System.IntPtr window, int magnitude, double now) =>
-            AllowsHardwareDriving && device is WindowsMozaDevice windows && windows.WriteForce(window, magnitude, now);
+            ForceFeedbackPolicy.GameOutputEnabled && AllowsHardwareDriving && device is WindowsMozaDevice windows && windows.WriteForce(window, magnitude, now);
         internal void StopForce() { if (device is WindowsMozaDevice windows) windows.StopForce(); }
 #endif
         private bool wheelUsed, joystickUsed;

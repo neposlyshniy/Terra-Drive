@@ -7,7 +7,7 @@ namespace TerraDrive.Hardware
     public sealed class UniversityStationProfile
     {
         public int schema;
-        public string approvedComputer;
+        [NonSerialized] public string approvedComputer; // Legacy API only; authority now comes from a local test receipt.
         public StationControls controls;
         public StationForceFeedback forceFeedback;
         public StationMotion motion;
@@ -68,10 +68,10 @@ namespace TerraDrive.Hardware
     [Serializable]
     public sealed class StationForceFeedback
     {
-        public bool operatorApproved;
+        [NonSerialized] public bool operatorApproved;
         public float maximumFraction = .01f;
         public bool invertPolarity;
-        public bool IsApproved => operatorApproved && float.IsFinite(maximumFraction) &&
+        public bool IsApproved => ForceFeedbackPolicy.GameOutputEnabled && operatorApproved && float.IsFinite(maximumFraction) &&
             maximumFraction > 0f && maximumFraction <= .1f;
     }
 
@@ -79,8 +79,9 @@ namespace TerraDrive.Hardware
     public sealed class StationMotion
     {
         public string transport, controller, softwareVersion, profile, receiverProcessName;
-        public bool operatorApproved, channelOrderUnitsAndSignsConfirmed, controllerLimitsConfirmed;
-        public bool dataLossAndNeutralConfirmed, emergencyStopConfirmed;
+        [NonSerialized] public bool operatorApproved, channelOrderUnitsAndSignsConfirmed, controllerLimitsConfirmed;
+        [NonSerialized] public bool dataLossAndNeutralConfirmed, emergencyStopConfirmed;
+        public StationChannel[] channels = StationChannel.Legacy();
 
         public bool IsApproved => transport == _4DOF.MotionTelemetrySender.MapName &&
             !string.IsNullOrWhiteSpace(controller) && !string.IsNullOrWhiteSpace(softwareVersion) &&

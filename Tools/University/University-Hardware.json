@@ -1,45 +1,60 @@
 {
-  "schema": 1,
-  "approvedComputer": "",
-  "controls": {
-    "useFileCalibration": false,
-    "menu": [5, 7, 8, 6, 1, 2],
-    "ignition": 36,
-    "pause": 38,
-    "seatToggle": 0,
-    "seatUp": 0,
-    "seatDown": 0,
-    "seatReset": 0,
-    "recenter": 0,
-    "axisCenter": 0.15,
-    "axisEngage": 0.65,
-    "invertLongitudinal": false,
-    "moza": {
-      "steeringLeft": -1.0,
-      "steeringCenter": 0.0,
-      "steeringRight": 1.0,
-      "steeringDeadZone": 0.02,
-      "steeringSensitivity": 1.0,
-      "invertSteering": false,
-      "throttle": { "minimum": 0.0, "maximum": 1.0, "invert": false, "deadZone": 0.03 },
-      "brake": { "minimum": 0.0, "maximum": 1.0, "invert": false, "deadZone": 0.03 }
-    }
-  },
-  "forceFeedback": {
-    "operatorApproved": false,
-    "maximumFraction": 0.01,
-    "invertPolarity": false
-  },
+  "schema": 2,
   "motion": {
     "transport": "2DOFMemoryDataGrabber",
+    "receiverProcessName": "",
     "controller": "",
     "softwareVersion": "",
     "profile": "",
-    "receiverProcessName": "",
-    "operatorApproved": false,
-    "channelOrderUnitsAndSignsConfirmed": false,
-    "controllerLimitsConfirmed": false,
-    "dataLossAndNeutralConfirmed": false,
-    "emergencyStopConfirmed": false
+    "channels": [
+      {
+        "source": "Pitch",
+        "scale": 1,
+        "offset": 0,
+        "absoluteLimit": 0,
+        "smoothingSeconds": 0,
+        "slewPerSecond": 0
+      },
+      {
+        "source": "Roll",
+        "scale": 1,
+        "offset": 0,
+        "absoluteLimit": 0,
+        "smoothingSeconds": 0,
+        "slewPerSecond": 0
+      },
+      {
+        "source": "Yaw",
+        "scale": 1,
+        "offset": 0,
+        "absoluteLimit": 0,
+        "smoothingSeconds": 0,
+        "slewPerSecond": 0
+      },
+      {
+        "source": "Surge",
+        "scale": 1,
+        "offset": 0,
+        "absoluteLimit": 0,
+        "smoothingSeconds": 0,
+        "slewPerSecond": 0
+      },
+      {
+        "source": "Sway",
+        "scale": 1,
+        "offset": 0,
+        "absoluteLimit": 0,
+        "smoothingSeconds": 0,
+        "slewPerSecond": 0
+      },
+      {
+        "source": "Heave",
+        "scale": 1,
+        "offset": 0,
+        "absoluteLimit": 0,
+        "smoothingSeconds": 0,
+        "slewPerSecond": 0
+      }
+    ]
   }
 }

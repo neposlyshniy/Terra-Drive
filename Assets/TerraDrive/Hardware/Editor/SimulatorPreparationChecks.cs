@@ -30,7 +30,7 @@ namespace TerraDrive.Hardware.Editor
         {
             const string folder = "Builds/University";
             BuildWindowsAt(folder);
-            foreach (var fileName in new[] { "README-UNIVERSITY.md", "University-Hardware.json" })
+            foreach (var fileName in new[] { "README-UNIVERSITY.md", "University-Hardware.json", "Hardware-Parameters.md" })
             {
                 var target = Path.Combine(folder, fileName);
                 // Preserve any operator's calibration file on subsequent builds.
