@@ -83,8 +83,6 @@ namespace _4DOF
             {
                 file = MemoryMappedFile.CreateOrOpen(_channel, PayloadBytes);
                 accessor = file.CreateViewAccessor(0, PayloadBytes); _opened = true;
-                long period = (long)(Stopwatch.Frequency * (SendIntervalMs / 1000.0));
-                long deadline = Stopwatch.GetTimestamp();
                 while (_running)
                 {
                     lock(_sampleGate)
@@ -95,13 +93,9 @@ namespace _4DOF
                     }
                     accessor.WriteArray(0, buffer, 0, buffer.Length);
                     Interlocked.Increment(ref _packets);
-                    // Relative Sleep(20) accumulated Windows timer rounding (~33 Hz in audit).
-                    // Keep nominal deadlines, skip missed periods, never emit a catch-up burst.
-                    deadline += period;
-                    long now = Stopwatch.GetTimestamp();
-                    if (deadline <= now) deadline = now + period;
-                    int wait = (int)Math.Ceiling((deadline - now) * 1000.0 / Stopwatch.Frequency);
-                    if (wait > 0) Thread.Sleep(wait);
+                    // Exact university reference: relative 20 ms wait after each write.
+                    // Actual cadence depends on Windows scheduling; never catch up in bursts.
+                    Thread.Sleep(SendIntervalMs);
                 }
             }
             catch (Exception e) { _error = e.GetType().Name + ": " + e.Message; }

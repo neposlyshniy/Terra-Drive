@@ -27,10 +27,15 @@ namespace TerraDrive.Input
         [SerializeField,HideInInspector] int forwardButton,neutralButton,reverseButton;
         VehicleInput input;BasicCarController car;
         readonly SequentialDirectionGesture gesture=new();
-        public float RawAxis=>T16000MInput.LongitudinalRaw;
-        public float Axis=>RawAxis*(SimulatorControls.Current.invertLongitudinal?-1:1);
+        bool UseCalibratedUsb => TerraDrive.Input.Moza.MozaDrivingInput.ActiveSource?.vehicleInput == input &&
+            TerraDrive.Input.Moza.MozaDrivingInput.ActiveSource?.backend == TerraDrive.Input.Moza.MozaBackend.InputSystem;
+        public float RawAxis=>UseCalibratedUsb ? UsbHardware.Longitudinal : T16000MInput.LongitudinalRaw;
+        public float Axis=>UseCalibratedUsb ? RawAxis : RawAxis*(SimulatorControls.Current.invertLongitudinal?-1:1);
         public bool Armed=>gesture.Armed;
-        public bool CanShift => car!=null && SimulatorControls.Current.Valid(out _) && Permitted(car.SpeedKph,car.CurrentInput.Throttle,car.CurrentInput.Brake,SimulatorControls.Current);
+        // Brake priority suppresses drive torque, but must never disguise a held
+        // accelerator from the existing transmission interlock.
+        float ShiftThrottle => UseCalibratedUsb ? Mathf.Max(0, UsbHardware.Axes?.throttle.Value ?? float.NaN) : car.CurrentInput.Throttle;
+        public bool CanShift => car!=null && SimulatorControls.Current.Valid(out _) && Permitted(car.SpeedKph,ShiftThrottle,car.CurrentInput.Brake,SimulatorControls.Current);
         public string Status {get;private set;}="Centre required";
         public string LastAttempt {get;private set;}="No gesture recorded";
         void OnEnable()
@@ -45,7 +50,7 @@ namespace TerraDrive.Input
             float.IsFinite(speed)&&float.IsFinite(throttle)&&float.IsFinite(brake)&&speed<=s.stoppedKph&&throttle<=s.releasedThrottle&&brake>=s.requiredBrake;
         void Update()
         {
-            if(!T16000MInput.IsConnected||!float.IsFinite(RawAxis))
+            if(!(UseCalibratedUsb ? UsbHardware.DirectionConnected : T16000MInput.IsConnected)||!float.IsFinite(RawAxis))
             {gesture.Reset();Status="No valid Thrustmaster longitudinal axis";return;}
             if(!Application.isFocused||car==null||!input.isActiveAndEnabled||!input.AllowsHardwareDriving||input.ControlsLocked||Time.timeScale<=0)
             {gesture.Reset();Status="Waiting for focused, unlocked hardware driving";return;}
@@ -54,7 +59,7 @@ namespace TerraDrive.Input
             int step=gesture.Sample(Axis,s.axisCenter,s.axisEngage);
             if(step==0){Status=gesture.Armed?"Ready for a gesture":"Centre required";return;}
             // Consume before validating, so a rejected attempt can never become a deferred shift.
-            if(!Permitted(car.SpeedKph,car.CurrentInput.Throttle,car.CurrentInput.Brake,s))
+            if(!Permitted(car.SpeedKph,ShiftThrottle,car.CurrentInput.Brake,s))
             {
                 Record(FormattableString.Invariant($"Rejected {(step>0?"forward":"backward")}: {car.SpeedKph:F2} km/h, gas {car.CurrentInput.Throttle:F3}, brake {car.CurrentInput.Brake:F3}. Stop, release throttle, press service brake and centre to retry."));
                 return;

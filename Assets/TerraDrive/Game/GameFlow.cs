@@ -103,6 +103,8 @@ namespace TerraDrive.Game
 
         public void Handle(MenuAction action)
         {
+            if (TerraDrive.Input.UsbHardwareSetup.IsOpenFor(this))
+            { if (action == MenuAction.Back) TerraDrive.Input.UsbHardwareSetup.Active.Close(); return; }
             if (!initialized || SceneTransfer.Busy || State == FlowState.Loading) return;
             if (State == FlowState.Driving)
             {
@@ -222,15 +224,28 @@ namespace TerraDrive.Game
                 var mode = Option("Источник управления", null, value: ModeName(Store.Data.controlMode));
                 mode.adjust = ChangeMode;
                 options.Add(mode);
-                options.Add(Option("Кнопки меню MOZA", ShowBindings, "Назначить кнопки своего руля"));
+                options.Add(Option("Калибровка оборудования", () => TerraDrive.Input.UsbHardwareSetup.Begin(this), "Руль, газ, тормоз, T.16000M и кнопки"));
+                options.Add(Option("Кнопки меню MOZA", () => TerraDrive.Input.UsbHardwareSetup.Begin(this, true), "Назначить реальные кнопки Input System"));
+                options.Add(Option("Платформа 4DOF — оператор", () =>
+                {
+                    var station = TerraDrive.Hardware.UniversityStation.Active;
+                    if (station == null) { panel.SetHelp("Операторский режим доступен в Windows-сборке."); return; }
+                    var setup = station.GetComponent<TerraDrive.Hardware.HardwareCommissioning>() ?? station.gameObject.AddComponent<TerraDrive.Hardware.HardwareCommissioning>();
+                    setup.ShowOffer();
+                }, "Профиль, каналы, пределы и контролируемая проверка"));
             }
             else if (settingsTab == SettingsTab.Graphics) AddGraphicsOptions(options);
-            else options.Add(Option("Меню перед взглядом", () =>
+            else
+            {
+            options.Add(Option("Включить VR / повторить поиск", () => view.RequestMode(VehicleXRMode.ViewMode.VirtualReality), "Сначала подключитесь через Quest Link / OpenXR"));
+            options.Add(Option("Центрировать взгляд", () => view.RecenterSeatedView()));
+            options.Add(Option("Меню перед взглядом", () =>
             {
                 if (State == FlowState.Paused) PlacePauseAtView();
                 else PlaceAtView();
                 panel.SetHelp("Положение панели обновлено.");
             }, "Изменяется только положение меню"));
+            }
             panel.Show("НАСТРОЙКИ", "", "", options.ToArray(), "", selected, MenuLayout.Settings);
             RefreshSettingsHelp();
 
@@ -598,6 +613,7 @@ namespace TerraDrive.Game
         }
         private void Update()
         {
+            if (TerraDrive.Input.UsbHardwareSetup.IsOpenFor(this)) return;
             if (initialized && State == FlowState.Driving && (menuInput.source.DrivingFault != null || view.TrackingRecoveryRequired))
             {
                 var seat = view.GetComponent<DriverSeatAdjustment>();
@@ -628,6 +644,11 @@ namespace TerraDrive.Game
             if (!initialized || vehicleStop == null || stopReported || !vehicleStop.Stopped) return;
             stopReported = true;
             if (State == FlowState.Finishing) State = FlowState.Finished;
+        }
+        public void ReturnFromHardwareSetup()
+        {
+            settingsTab = SettingsTab.Controls;
+            ShowSettings();
         }
         private void FadeIn()
         {

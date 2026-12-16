@@ -222,7 +222,7 @@ namespace TerraDrive.Hardware
             var car = flow.vehicleStop.vehicle;
             var controls = SimulatorControls.Current;
             return car != null && car.Direction == DriveDirection.Neutral && car.SpeedKph <= controls.stoppedKph &&
-                Mathf.Abs(T16000MInput.LongitudinalRaw) <= controls.axisCenter &&
+                Mathf.Abs(source.backend == MozaBackend.InputSystem ? TerraDrive.Input.UsbHardware.Longitudinal : T16000MInput.LongitudinalRaw) <= controls.axisCenter &&
                 DrivingInputSelector.Released(source.calibration.Map(source.Raw));
         }
 
@@ -373,8 +373,11 @@ namespace TerraDrive.Hardware
             var mapped = source.WheelAvailable ? source.calibration.Map(sample) : default;
             var car = flow.vehicleStop?.vehicle;
             var received = car == null ? default : car.CurrentInput;
+            bool usb = source.backend == MozaBackend.InputSystem;
+            string stickName = usb ? TerraDrive.Input.UsbHardware.Axes?.direction.control?.path ?? "not calibrated" : T16000MInput.DeviceName;
+            float stickAxis = usb ? TerraDrive.Input.UsbHardware.Longitudinal : T16000MInput.LongitudinalRaw;
             var state = FormattableString.Invariant(
-                $"{flow.State} · {source.Mode}/{source.Selected} · focus {Application.isFocused} · MOZA {source.DeviceState}, {source.SdkStatus} · {source.SteeringStatus} · raw signed counts (wheel/gas/brake) {source.SdkAxisCounts}, normalized {sample.Steering:F3}/{sample.Throttle:F3}/{sample.Brake:F3}, mapped {mapped.Steer:F3}/{mapped.Throttle:F3}/{mapped.Brake:F3} · gate: {source.CommandGate} · T.16000M {T16000MInput.IsConnected} {T16000MInput.DeviceName}, Y {T16000MInput.LongitudinalRaw:F3}, {shifter?.Status}, last: {shifter?.LastAttempt} · XR {flow.view.Status} · FFB {(armed ? "ARMED" : "off")} ({feedbackGate}) · 4DOF {(sending ? "SENDING " + motion.Packets : "off")} ({motionGate})");
+                $"{flow.State} · {source.Mode}/{source.Selected} · focus {Application.isFocused} · MOZA {source.DeviceState}, {source.SdkStatus} · {source.SteeringStatus} · input {source.SdkAxisCounts}, normalized {sample.Steering:F3}/{sample.Throttle:F3}/{sample.Brake:F3}, mapped {mapped.Steer:F3}/{mapped.Throttle:F3}/{mapped.Brake:F3} · gate: {source.CommandGate} · T.16000M {source.JoystickAvailable} {stickName}, axis {stickAxis:F3}, {shifter?.Status}, last: {shifter?.LastAttempt} · XR {flow.view.Status} · FFB {(armed ? "ARMED" : "off")} ({feedbackGate}) · 4DOF {(sending ? "SENDING " + motion.Packets : "off")} ({motionGate})");
             Note(state);
             if (car != null)
                 Note(FormattableString.Invariant($"Vehicle: steering/gas/brake {received.Steer:F3}/{received.Throttle:F3}/{received.Brake:F3}, lock {flow.vehicleStop.input.ControlsLocked}, ignition {car.IgnitionState}, gear {car.Direction}, speed {car.SpeedKph:F2} km/h"));

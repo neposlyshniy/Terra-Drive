@@ -25,7 +25,8 @@ namespace TerraDrive.Motion
         private MotionFrame frame;
         private readonly MotionSignalProcessor processor = new();
         private Rigidbody sampledBody;
-        private Vector3 previousVelocity;
+        private Vector3 previousVelocity, previousPosition;
+        private bool gameSuspended, focusLost;
         private bool haveVelocity, appPaused, editorPaused, faulted, duplicateRejected, previewRequested, sampleEver;
         private double lastSampleAt;
         private long sequence;
@@ -38,6 +39,14 @@ namespace TerraDrive.Motion
         private void OnDisable() => StopPreview();
         private void OnDestroy() { if (ActiveSource == this) ActiveSource = null; }
         private void OnApplicationQuit() => StopPreview();
+        private void OnApplicationFocus(bool focused)
+        { focusLost = !focused; if (!focused) Invalidate(MotionPreviewState.Paused, null); }
+        public void SetGameSuspended(bool suspended)
+        {
+            if (gameSuspended == suspended) return;
+            gameSuspended = suspended;
+            Invalidate(suspended ? MotionPreviewState.Paused : MotionPreviewState.WarmingUp, null);
+        }
         private void OnApplicationPause(bool paused)
         { appPaused = paused; if (paused) Invalidate(MotionPreviewState.Paused, null); }
 
@@ -74,6 +83,11 @@ namespace TerraDrive.Motion
             { sampledBody = body; haveVelocity = false; processor.Reset(); frame = default; }
             Vector3 velocity = body.linearVelocity;
             if (!MotionKinematics.Finite(velocity)) { Fault("Rigidbody linearVelocity is not finite."); return; }
+            // Recovery/teleport must not turn a discontinuity into a platform impulse.
+            if (haveVelocity && (body.position - previousPosition).sqrMagnitude >
+                Mathf.Pow(Mathf.Max(3f, previousVelocity.magnitude * Time.fixedDeltaTime * 4f), 2))
+            { haveVelocity = false; processor.Reset(); frame = default; }
+            previousPosition = body.position;
             if (!haveVelocity)
             {
                 previousVelocity = velocity; haveVelocity = true;
@@ -83,9 +97,9 @@ namespace TerraDrive.Motion
                 Time.fixedDeltaTime, out var raw, out var calculationError))
             { Fault(calculationError); return; }
             previousVelocity = velocity;
-            if (!processor.TryProcess(raw, Time.fixedDeltaTime, processing, out var filtered, out int limited, out var processingError))
+            if (!processor.TryProcessReference(raw, Time.fixedDeltaTime, out var filtered, out var processingError))
             { Fault(processingError); return; }
-            frame = new MotionFrame(raw, filtered, ++sequence, MotionClock.Now, limited);
+            frame = new MotionFrame(raw, filtered, ++sequence, MotionClock.Now, 0);
             lastSampleAt = frame.Timestamp; sampleEver = true;
             state = MotionPreviewState.Fresh; error = null;
         }
@@ -109,7 +123,7 @@ namespace TerraDrive.Motion
                 Invalidate(MotionPreviewState.DuplicateSource, "Another source owns telemetry: " + ActiveSource.name + ". Restart explicitly after resolving duplicates."); return;
             }
             ActiveSource = this;
-            if (appPaused || editorPaused || Time.timeScale <= 0)
+            if (appPaused || editorPaused || focusLost || gameSuspended || Time.timeScale <= 0)
             { Invalidate(MotionPreviewState.Paused, null); return; }
             if (state == MotionPreviewState.Stopped || state == MotionPreviewState.MissingBody || state == MotionPreviewState.Paused)
             { Invalidate(MotionPreviewState.WarmingUp, null); }

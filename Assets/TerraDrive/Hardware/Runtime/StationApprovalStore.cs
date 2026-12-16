@@ -68,7 +68,9 @@ namespace TerraDrive.Hardware
             }
             catch (Exception e) { Error = e.Message; Approvals = new StationApprovalFile(); }
         }
-        public string ConfigurationHash(bool motion) => Hash(motion ? JsonUtility.ToJson(Configuration.motion) : JsonUtility.ToJson(Configuration.forceFeedback));
+        // A changed signal convention requires a real operator recheck; old receipts
+        // cannot silently authorize this newly conditioned stream.
+        public string ConfigurationHash(bool motion) => Hash(motion ? "DUSTBOUND.Motion.v1:" + JsonUtility.ToJson(Configuration.motion) : JsonUtility.ToJson(Configuration.forceFeedback));
         public bool Approved(bool motion, string receiverHash = "") => motion && Error == null &&
             (motion ? Approvals.motion : Approvals.forceFeedback)?.Valid(ConfigurationHash(motion), MachineHash, receiverHash) == true;
         public static string Hash(string value)

@@ -49,6 +49,22 @@ namespace TerraDrive.Motion
         private bool primed;
         public void Reset() { previous = default; primed = false; }
 
+        // DUSTBOUND stand reference: angles pass through; local accelerations and yaw
+        // use dt/(tau+dt), and vertical peaks are retained immediately.
+        public bool TryProcessReference(MotionChannels raw, double dt, out MotionChannels filtered, out string error)
+        {
+            filtered = default;
+            if (!raw.IsFinite || !MotionChannels.Finite(dt) || dt <= 0)
+            { error = "Invalid reference telemetry sample."; Reset(); return false; }
+            double weight = dt / (.06 + dt), heaveWeight = dt / (.12 + dt);
+            double Mix(double from, double to, double alpha) => from + (to - from) * alpha;
+            double heave = Math.Abs(raw.Heave) > Math.Abs(previous.Heave) ? raw.Heave : Mix(previous.Heave, raw.Heave, heaveWeight);
+            filtered = new MotionChannels(raw.Pitch, raw.Roll, Mix(previous.Yaw, raw.Yaw, weight),
+                Mix(previous.Surge, raw.Surge, weight), Mix(previous.Sway, raw.Sway, weight), heave);
+            if (!filtered.IsFinite) { error = "Non-finite reference filter result."; Reset(); return false; }
+            previous = filtered; primed = true; error = null; return true;
+        }
+
         public bool TryProcess(MotionChannels raw, double dt, MotionProcessingSettings settings,
             out MotionChannels filtered, out int limitedChannels, out string error)
         {

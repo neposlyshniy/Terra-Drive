@@ -17,7 +17,7 @@ namespace TerraDrive.Motion
                 || !MotionChannels.Finite(dt) || dt <= 0)
             { error = "Invalid Rigidbody pose, velocity or physics interval."; return false; }
             Quaternion inverse = Quaternion.Inverse(rotation);
-            Vector3 acceleration = inverse * ((velocity - previousVelocity) / dt);
+            Vector3 acceleration = Vector3.ClampMagnitude(inverse * ((velocity - previousVelocity) / dt), 20f);
             Vector3 angular = inverse * angularVelocity;
             Vector3 euler = rotation.eulerAngles;
             // Preserve the plugin's actual Euler convention, including the -180..180 representation.

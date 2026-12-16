@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TerraDrive.Input.Moza
 {
     public enum DrivingInputMode { Keyboard, MOZA, Auto }
-    public enum MozaBackend { WindowsSdk, SoftwareSimulator }
+    public enum MozaBackend { InputSystem = 0, SoftwareSimulator = 1, WindowsSdk = 0 } // 0 migrates existing scene/JSON values without starting SDK.
     public enum MozaDeviceState { Stopped, Ready, Connected, NoDevice, PitHouseNotReady, Faulted, Unsupported }
     public enum DrivingInputSource { None, Keyboard, MOZA }
 
@@ -28,10 +28,11 @@ namespace TerraDrive.Input.Moza
     {
         public readonly float Steering, Throttle, Brake, Handbrake;
         public readonly bool Connected, HandbrakeButton;
+        public readonly bool Calibrated;
         public readonly long Sequence;
         public readonly double Timestamp;
-        public MozaSample(float steering, float throttle, float brake, float handbrake, bool button, bool connected, long sequence, double timestamp)
-        { Steering = steering; Throttle = throttle; Brake = brake; Handbrake = handbrake; HandbrakeButton = button; Connected = connected; Sequence = sequence; Timestamp = timestamp; }
+        public MozaSample(float steering, float throttle, float brake, float handbrake, bool button, bool connected, long sequence, double timestamp, bool calibrated = false)
+        { Steering = steering; Throttle = throttle; Brake = brake; Handbrake = handbrake; HandbrakeButton = button; Connected = connected; Sequence = sequence; Timestamp = timestamp; Calibrated = calibrated; }
         public bool Fresh(double now, double timeout) => Connected && Sequence > 0 && Finite(now) && Finite(Timestamp)
             && now >= Timestamp && now - Timestamp <= timeout && Finite(Steering) && Finite(Throttle) && Finite(Brake) && Finite(Handbrake);
         public static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
@@ -81,6 +82,7 @@ namespace TerraDrive.Input.Moza
         }
         public CarInput Map(MozaSample raw)
         {
+            if (raw.Calibrated) return new CarInput { Steer = Mathf.Clamp(raw.Steering, -1, 1), Throttle = Mathf.Clamp01(raw.Throttle), Brake = Mathf.Clamp01(raw.Brake), Handbrake = false };
             float delta = raw.Steering - steeringCenter;
             float steer = Mathf.Clamp(delta / (delta < 0 ? steeringCenter - steeringLeft : steeringRight - steeringCenter), -1, 1);
             steer = Mathf.Sign(steer) * Mathf.Clamp01((Mathf.Abs(steer) - steeringDeadZone) / (1 - steeringDeadZone));

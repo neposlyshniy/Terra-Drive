@@ -6,7 +6,7 @@ using TerraDrive.Motion;
 using UnityEngine;
 namespace TerraDrive.Hardware
 {
-    /// <summary>Reads the existing six RAW channels. No vehicle, filter or hardware profile changes.</summary>
+    /// <summary>Publishes the six DUSTBOUND-conditioned channels through the existing guarded transport.</summary>
     [DisallowMultipleComponent,DefaultExecutionOrder(600)]
     public sealed class XDOFTelemetryAdapter:MonoBehaviour
     {
@@ -106,7 +106,7 @@ namespace TerraDrive.Hardware
         }
         void Publish(MotionFrame frame)
         {
-            var v=frame.Raw;
+            var v=frame.Filtered;
             if ((hardware || diagnosticMapping) && outputChannels != null && !channelProcessor.Process(v, outputChannels, frame.Timestamp-lastMappedAt, out v))
                 throw new InvalidOperationException("Invalid transformed X-DOF sample");
             lastMappedAt=frame.Timestamp;
@@ -116,6 +116,7 @@ namespace TerraDrive.Hardware
         }
         void LateUpdate()
         {
+            source?.SetGameSuspended(flow == null || !flow.DrivingOutputsAllowed || !Application.isFocused || TerraDrive.Hardware.SimulatorControls.Capturing);
             if(sender==null)return;
             if(hardware&&(operatorTrial ? HardwareCommissioning.Active?.MotionTrialAuthorized != true :
                 !hardwareOutputEnabled||!formatAndUnitsConfirmed||!profileAndSignsConfirmed||!dataLossResponseConfirmed))

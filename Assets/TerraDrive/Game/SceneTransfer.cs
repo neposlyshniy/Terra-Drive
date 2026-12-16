@@ -28,7 +28,7 @@ namespace TerraDrive.Game
             panel.group.alpha = 0f;
             yield return panel.Fade(1f, .15f);
             yield return null;
-            // Single-mode activation disposes the old XR owner before the new scene starts.
+            // Destroy the scene rig, retaining our native OpenXR session for the next rig.
             AsyncOperation load = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
             while (!load.isDone)
             {

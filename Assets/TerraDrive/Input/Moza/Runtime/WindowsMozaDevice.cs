@@ -27,7 +27,7 @@ namespace TerraDrive.Input.Moza
         }
     }
 
-    /// <summary>One explicit SDK session, polled on the Unity main thread like the imported manager.</summary>
+    /// <summary>One explicit SDK session. Install, reads and removal must use one owning thread.</summary>
     public sealed class WindowsMozaDevice : IMozaInputDevice, IMozaButtonDevice
     {
         private static WindowsMozaDevice owner;
@@ -119,10 +119,12 @@ namespace TerraDrive.Input.Moza
         public MozaSample Poll(double now)
         {
             if (!installed || disposed) return default;
+            double began = TerraDrive.Motion.MotionClock.Now;
             try
             {
                 var error = ERRORCODE.NORMAL;
                 var data = api.Read(ref error);
+                double received = now + (TerraDrive.Motion.MotionClock.Now - began);
                 if (error != ERRORCODE.NORMAL && error != ERRORCODE.COLLECTIONCYCLEDATALOSS)
                 {
                     State = error == ERRORCODE.NODEVICES ? MozaDeviceState.NoDevice
@@ -167,14 +169,15 @@ namespace TerraDrive.Input.Moza
                 }
                 // A collection-cycle overrun preserves the last good button frame until it expires.
                 // Consumers track its sequence, so lost events never replay as new presses.
+                // Receipt precedes optional metadata/processing: those must not rejuvenate HID data.
                 if (error == ERRORCODE.NORMAL)
-                    Buttons = new MozaButtonFrame(low, high, sequence + 1, now, data.buttons != null || hasHat, pressedLow, pressedHigh);
+                    Buttons = new MozaButtonFrame(low, high, sequence + 1, received, data.buttons != null || hasHat, pressedLow, pressedHigh);
                 RawSteeringCount = data.steeringWheelAxle;
                 RawThrottleCount = data.throttle;
                 RawBrakeCount = data.brake;
                 float steering = UsingAngleNormalization ? data.fSteeringWheelAngle / (SteeringRangeDegrees * .5f) : data.steeringWheelAxle / 32767f;
                 return new MozaSample(Math.Max(-1, Math.Min(1, steering)),
-                    Axis01(data.throttle), Axis01(data.brake), Axis01(data.handbrake), data.buttonHandbrake, true, ++sequence, now);
+                    Axis01(data.throttle), Axis01(data.brake), Axis01(data.handbrake), data.buttonHandbrake, true, ++sequence, received);
             }
             catch (Exception exception) { Fail(exception); return default; }
         }

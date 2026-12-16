@@ -64,6 +64,14 @@ namespace TerraDrive.VR
         private UniversalAdditionalCameraData desktopData, xrData;
         private string originalTag;
         private XRManagerSettings manager;
+        // The native OpenXR session belongs to the application, not to an individual
+        // scene's camera rig. Only our own session may be adopted after a scene transfer.
+        private static XRManagerSettings retainedManager;
+        private static bool retainedSession;
+        internal static int NativeInitializationCount { get; private set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSessionOwnership()
+        { retainedManager = null; retainedSession = false; NativeInitializationCount = 0; }
         private bool ownsLoader, captured, quitting;
         private int previousQuality;
         private RenderPipelineAsset previousPipeline;
@@ -224,7 +232,8 @@ namespace TerraDrive.VR
         {
             manager = XRGeneralSettings.Instance != null ? XRGeneralSettings.Instance.Manager : null;
             if (manager == null) { Status = "OpenXR settings missing. Desktop retained."; yield break; }
-            if (manager.activeLoader != null)
+            bool reuse = manager.activeLoader != null && retainedSession && retainedManager == manager;
+            if (manager.activeLoader != null && !reuse)
             {
                 Status = "Another XR lifecycle owner is active. Desktop retained.";
                 yield break;
@@ -234,24 +243,30 @@ namespace TerraDrive.VR
             RenderProfileReady?.Invoke(true);
             OpenXRRuntime.retryInitializationOnFormFactorErrors = false;
             ownsLoader = true;
-            var initialize = manager.InitializeLoader();
             string failure = null;
-            while (true)
+            if (!reuse)
             {
-                bool more = false;
-                object current = null;
-                try { more = initialize.MoveNext(); if (more) current = initialize.Current; }
-                catch (Exception exception) { failure = exception.Message; }
-                if (failure != null || !more) break;
-                yield return current;
+                NativeInitializationCount++;
+                var initialize = manager.InitializeLoader();
+                while (true)
+                {
+                    bool more = false;
+                    object current = null;
+                    try { more = initialize.MoveNext(); if (more) current = initialize.Current; }
+                    catch (Exception exception) { failure = exception.Message; }
+                    if (failure != null || !more) break;
+                    yield return current;
+                }
             }
             if (failure != null || manager.activeLoader == null)
             {
                 FailXR(failure == null ? "No available OpenXR headset/runtime" : "OpenXR initialization failed: " + failure);
                 yield break;
             }
+            retainedManager = manager;
+            retainedSession = true;
             PrepareRig(true);
-            try { manager.StartSubsystems(); }
+            try { if (!reuse) manager.StartSubsystems(); }
             catch (Exception exception) { failure = exception.Message; }
             if (failure != null) { FailXR("OpenXR startup failed: " + failure); yield break; }
             float deadline = Time.realtimeSinceStartup + 10f;
@@ -270,6 +285,7 @@ namespace TerraDrive.VR
                     TrackingRecoveryRequired = false;
                     Status = "OpenXR";
                     Debug.Log($"Terra Drive OpenXR runtime: {OpenXRRuntime.name}, version {OpenXRRuntime.version}", this);
+                    Debug.Log($"Terra Drive XR session: {(reuse ? "reused across scene transfer" : "initialized")}; native initializations {NativeInitializationCount}; graphics {SystemInfo.graphicsDeviceType}; URP scale {((QualitySettings.renderPipeline as UniversalRenderPipelineAsset)?.renderScale ?? 1f):F2}", this);
                     yield break;
                 }
                 yield return null;
@@ -417,6 +433,7 @@ namespace TerraDrive.VR
             // Failed InitializeLoader leaves isInitializationComplete false. It must not be deinitialized.
             // DeinitializeLoader already stops subsystems; do not stop the native session twice.
             if (manager.isInitializationComplete) manager.DeinitializeLoader();
+            if (retainedManager == manager) { retainedManager = null; retainedSession = false; }
             ownsLoader = false;
         }
 
@@ -457,7 +474,17 @@ namespace TerraDrive.VR
             transition = null;
             IsTransitioning = false;
             RenderingModeChanging?.Invoke();
-            StopOwnedXR();
+            bool transfer = !quitting && SceneTransfer.Busy &&
+                SceneTransfer.PreferredView == ViewMode.VirtualReality && ownsLoader &&
+                manager != null && manager.activeLoader != null && retainedManager == manager;
+            if (transfer)
+            {
+                // The old rig is destroyed normally. The new scene binds its own tracked
+                // camera without destroying/recreating the runtime, swapchains and session.
+                ownsLoader = false;
+                Debug.Log("Terra Drive XR session retained for scene transfer", this);
+            }
+            else StopOwnedXR();
             RestorePipeline();
             ShowDesktop("Desktop");
             if (desktopData != null) desktopData.allowXRRendering = originalDesktopXRRendering;
