@@ -1,7 +1,0 @@
-{
-  "status": "PASS",
-  "sampledWheelPositions": 1410,
-  "maximumLegacyGripDifference": 0.0,
-  "legacyDepthByteDifferences": 0,
-  "hardwareOutputEnabled": false
-}

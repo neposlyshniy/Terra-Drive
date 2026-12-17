@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a0fb3231a078441c81b460beacf632b1, type: 3}
   m_Name: CollisionAudioLibrary
-  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Environment.CollisionAudioLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Environment.ImpactClips
   wood:
   - {fileID: 8300000, guid: e015cb10461748f989cfbd3e19ded8ce, type: 3}
   - {fileID: 8300000, guid: 38fe499c020942ce89b82ab9d126b097, type: 3}

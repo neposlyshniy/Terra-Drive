@@ -3,13 +3,11 @@ namespace aurw
 {
     public class AURW_FreeCameraController : MonoBehaviour
     {
-        [Header("Movement Settings")]
         public float walkSpeed = 5f;
         public float sprintSpeed = 10f;
         public float lookSpeed = 2f;
-        public float acceleration = 10f; // Suavizado de transición
+        public float acceleration = 10f;
 
-        [Header("Key Bindings")]
         public KeyCode exitKey = KeyCode.Escape;
         public KeyCode unlockMouseKey = KeyCode.Tab;
         public KeyCode sprintKey = KeyCode.LeftShift;
@@ -17,7 +15,7 @@ namespace aurw
         private float _rotationX = 0f;
         private float _rotationY = 0f;
         private bool _mouseLocked = true;
-        private float _currentSpeed; // Velocidad actual (para suavizado)
+        private float _currentSpeed;
 
         private void Start()
         {
@@ -59,10 +57,10 @@ namespace aurw
 
         private void HandleMovement()
         {
-            // Determina la velocidad objetivo (sprint o walk)
+
             float targetSpeed = Input.GetKey(sprintKey) ? sprintSpeed : walkSpeed;
 
-            // Suaviza el cambio de velocidad
+
             _currentSpeed = Mathf.Lerp(_currentSpeed, targetSpeed, acceleration * Time.deltaTime);
 
             Vector3 move = Vector3.zero;

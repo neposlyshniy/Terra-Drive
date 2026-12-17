@@ -1,1 +1,0 @@
-Compared 584 simulator/route/patch components. Differences=0

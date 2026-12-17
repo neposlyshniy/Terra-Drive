@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Grove
+  m_Shader: {fileID: 4800000, guid: 12bf6ec2fe31baa49b65705e00ba3ba1, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Valley:
+        m_Texture: {fileID: 2800000, guid: fd06d79628f96704ab6ce91ef56b6149, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats: []
+    m_Colors:
+    - _Dust: {r: 41, g: 0.0115, b: 0.3, a: 0.35}
+    - _Fog: {r: 0.84313726, g: 0.7764706, b: 0.654902, a: 1}
+    - _Mist: {r: 67, g: 9, b: 0.0065, a: 0.197}
+    - _Region: {r: -150, g: -45, b: 0.0033333334, a: 0.0033333334}
+    - _Sun: {r: -0.1649883, g: 0.36325118, b: 0.91696644, a: 1}
+    - _Tint: {r: 1, g: 0.66, b: 0.32, a: 0.0095}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

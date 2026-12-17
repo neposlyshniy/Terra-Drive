@@ -1,5 +1,0 @@
-REV2_AUDIO station=25,5 rpm=2411,381 sourceDistance=0,9916366 listenerPeak=0,3912708 playing=3
-REV2_AUDIO station=51 rpm=2683,634 sourceDistance=0,9916152 listenerPeak=0,4564274 playing=4
-REV2_AUDIO station=76,5 rpm=4275,955 sourceDistance=0,9916134 listenerPeak=0,4491126 playing=6
-REV2_AUDIO station=102 rpm=3583,046 sourceDistance=0,9916181 listenerPeak=0,3420559 playing=6
-REV2_AUDIO_CONFIG compared=108 differences=0 localPoseEqual=True 

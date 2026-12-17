@@ -1,3 +1,0 @@
-Protected simulator components: 268
-Protected child local poses: 300
-Differences: 0

@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mountain road - earth gravel stone plates
+  m_Shader: {fileID: 4800000, guid: 0c00bc75e239da14fae7aa725a4cd4b7, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Clay:
+        m_Texture: {fileID: 2800000, guid: 8e33afab479e4ea4e8bf4844a06ed82c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ClayBump:
+        m_Texture: {fileID: 2800000, guid: 363ee5fa47cb6fb428758fa3849424ea, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ClayMask:
+        m_Texture: {fileID: 2800000, guid: b14253d3eb47060499725698be8e9915, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CoverageMap:
+        m_Texture: {fileID: 2800000, guid: a1c6a75bd3122ec40ba62eeb6e23dcb5, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Earth:
+        m_Texture: {fileID: 2800000, guid: 44b94014541a53441a5464b0f276b4ba, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EarthNormal:
+        m_Texture: {fileID: 2800000, guid: 29aa7ffa1a3a9f2438e1a21ff99f7a40, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Grain:
+        m_Texture: {fileID: 2800000, guid: 2e0570291e57a4840b226534926c9739, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Gravel:
+        m_Texture: {fileID: 2800000, guid: aeafaa5b3829dc542b28a6154df95f58, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GravelNormal:
+        m_Texture: {fileID: 2800000, guid: b3a608c38d49ca44a86fa721a1dfe603, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundControl:
+        m_Texture: {fileID: 5432634888715831174, guid: 09efe47285f6f7342a1a661f33280b86, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundEarth:
+        m_Texture: {fileID: 2800000, guid: 44b94014541a53441a5464b0f276b4ba, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundGrass:
+        m_Texture: {fileID: 2800000, guid: ff8d11f2effed644987250c29e798521, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundMud:
+        m_Texture: {fileID: 2800000, guid: 088fedbae8cf8214d90cf10ab2f09542, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundRock:
+        m_Texture: {fileID: 2800000, guid: 93b637f2eb9109444ba64ff133254061, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _JoinCoverage:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _JoinStone:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Plate:
+        m_Texture: {fileID: 2800000, guid: 10bfc5029235a5c4cb0b38424d36072e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PlateNormal:
+        m_Texture: {fileID: 2800000, guid: bc367ea4e4835604bbbfe39272359d3b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Shoulder:
+        m_Texture: {fileID: 2800000, guid: 37148e9ffbb391948b62d9aeed5cc7b4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShoulderNormal:
+        m_Texture: {fileID: 2800000, guid: 4f29cf3292beada4aaf651d96f8d4a31, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SoilNoise:
+        m_Texture: {fileID: 2800000, guid: 917b2795e27731b448ae2c568a6b7aca, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Stone:
+        m_Texture: {fileID: 2800000, guid: a7a60918f9124814aa606fa7711a83e8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneNormal:
+        m_Texture: {fileID: 2800000, guid: 262311dddb62c434e8edcd84e6eabef5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Granules: 1
+    - _NormalStrength: 0.8
+    m_Colors:
+    - _CoverageRect: {r: -500, g: -500, b: 0.001, a: 0.001}
+    - _EarthTint: {r: 0.92, g: 0.86, b: 0.79, a: 1}
+    - _GravelTint: {r: 0.83, g: 0.85, b: 0.88, a: 1}
+    - _GroundGrassTint: {r: 0.328, g: 0.633, b: 0.384, a: 1}
+    - _GroundMudTint: {r: 0.73, g: 0.802, b: 0.76, a: 1}
+    - _GroundRect: {r: -500, g: -500, b: 0.001, a: 0.001}
+    - _GroundScales: {r: 0.21276596, g: 0.055555556, b: 0.27027026, a: 0.3846154}
+    - _JoinEarthTint: {r: 0.92, g: 0.86, b: 0.78999996, a: 1}
+    - _JoinScales: {r: 0.36, g: 0.53, b: 0.419, a: 0.3}
+    - _JoinStoneTint: {r: 0.9, g: 0.92, b: 0.92, a: 1}
+    - _PlateTint: {r: 0.85, g: 0.9, b: 0.93, a: 1}
+    - _Scales: {r: 0.36, g: 0.53, b: 0.419, a: 0.3}
+    - _StoneTint: {r: 0.679, g: 0.699, b: 0.721, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

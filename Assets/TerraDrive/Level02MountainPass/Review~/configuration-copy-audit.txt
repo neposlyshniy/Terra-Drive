@@ -1,2 +1,0 @@
-Compared serialized properties: 24640
-Differences before map-specific positioning:

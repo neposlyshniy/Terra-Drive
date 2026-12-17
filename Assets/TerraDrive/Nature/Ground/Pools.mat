@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Pools
+  m_Shader: {fileID: 4800000, guid: 888a7802a4e5d3143986cb790ae3345c, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _FlowNormal:
+        m_Texture: {fileID: 2800000, guid: 6ce36dddbd0232d41ac22e9b0bee6d42, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Woods:
+        m_Texture: {fileID: 18800000, guid: 5fbfcec0cd1f2674e8bd979d28f377fb, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Depth: 13
+    - _FlowSpeed: 0.032
+    - _NormalStrength: 0.055
+    - _RainImpactStrength: 0
+    - _ReflectionStrength: 0.89
+    - _StandingWater: 1
+    m_Colors:
+    - _Channel: {r: 0.3019608, g: 0.22352941, b: 0.14901961, a: 1}
+    - _ReflectionTint: {r: 1, g: 0.96862745, b: 0.92941177, a: 1}
+    - _Shallows: {r: 0.5137255, g: 0.3882353, b: 0.25490198, a: 1}
+    - _WakeTint: {r: 0.85490197, g: 0.83137256, b: 0.7019608, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

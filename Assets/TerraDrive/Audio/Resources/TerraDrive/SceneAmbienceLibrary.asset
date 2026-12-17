@@ -11,11 +11,11 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f26ef2eec4452fe42b0a9e2a06da4a03, type: 3}
   m_Name: SceneAmbienceLibrary
-  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Game.SceneAmbienceLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.Game.AmbientClips
   menuMusic: {fileID: 8300000, guid: 6524a4722a9d48fcb6340161fa8f0747, type: 3}
   musicGain: 0.22
   profiles:
-  - sceneName: Level01_ForestValley
+  - sceneName: Forest
     layers:
     - label: Forest birds
       clip: {fileID: 8300000, guid: 27e11c988d3a8b54685e5eac82a130e3, type: 3}
@@ -29,7 +29,7 @@ MonoBehaviour:
       variation: 0.23
       position: {x: 0, y: 0, z: 0}
       range: 0
-  - sceneName: Level02_MountainPass
+  - sceneName: Mountains
     layers:
     - label: Wind over the pass
       clip: {fileID: 8300000, guid: c80d3334a8d75774c90f31658332c2f3, type: 3}
@@ -61,7 +61,7 @@ MonoBehaviour:
       variation: 0.04
       position: {x: 178.71442, y: 49.901466, z: 13.721245}
       range: 50
-  - sceneName: Level03_AfterRain
+  - sceneName: Rain
     layers:
     - label: Wind in wet trees
       clip: {fileID: 8300000, guid: b24558433ea16df48b43dfbcf15ab79d, type: 3}

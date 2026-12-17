@@ -94,7 +94,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 365ab5ddc3f0dfb42ac899291897d93f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.VR.VehicleXRSeatAnchor
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.VR.SeatAnchor
   seat: {fileID: 0}
 --- !u!1 &3647890400364600842
 GameObject:
@@ -337,7 +337,7 @@ GameObject:
   m_Component:
   - component: {fileID: 180313284924931816}
   m_Layer: 0
-  m_Name: Driver seat adjustment - translation metres
+  m_Name: Driver seat adjustment
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -403,17 +403,13 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7732f4b7b07ee8e45a478ab48d15c64d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.VR.VehicleXRMode
-  startMode: 0
-  startVRonAndroid: 1
-  showDesktopHelp: 1
+  m_EditorClassIdentifier: Assembly-CSharp::TerraDrive.VR.VrView
   desktopCamera: {fileID: 0}
   desktopCameraFollow: {fileID: 0}
   seatAnchor: {fileID: 7337901672543948092}
   origin: {fileID: 743251783497141197}
   xrCamera: {fileID: 4585523579657715414}
   headTracking: {fileID: 5386371259642053525}
-  motionCompensationSpace: {fileID: 281589206459304264}
   pcVRPipeline: {fileID: 11400000, guid: 374f5fcc3f0e77b41be64af2c171e53f, type: 2}
   questPipeline: {fileID: 11400000, guid: 0391a757cef225d48afa1bb2c1d07cc9, type: 2}
 --- !u!1 &8527281915300172486
@@ -458,7 +454,7 @@ GameObject:
   m_Component:
   - component: {fileID: 281589206459304264}
   m_Layer: 0
-  m_Name: Motion compensation - identity until 4DOF integration
+  m_Name: Motion compensation
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

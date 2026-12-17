@@ -9,16 +9,13 @@ EditorBuildSettings:
     path: Assets/Scenes/MainMenu.unity
     guid: b46708b47329a4d49a6da0c525b10d8d
   - enabled: 1
-    path: Assets/Scenes/Level01_ForestValley.unity
+    path: Assets/Scenes/Forest.unity
     guid: d7f4ac62b878acf4b94a5f0369dabdea
-  - enabled: 0
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
   - enabled: 1
-    path: Assets/Scenes/Level02_MountainPass.unity
+    path: Assets/Scenes/Mountains.unity
     guid: a9acbe18dde60994eb6ff5635596d5bd
   - enabled: 1
-    path: Assets/Scenes/Level03_AfterRain.unity
+    path: Assets/Scenes/Rain.unity
     guid: 51781b5ad3d520f4b9a9a5c877f25bb9
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}

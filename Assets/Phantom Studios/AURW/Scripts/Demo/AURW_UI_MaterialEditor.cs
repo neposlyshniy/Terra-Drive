@@ -8,20 +8,17 @@ namespace aurw
 {
     public class AURW_UI_MaterialEditor : MonoBehaviour
     {
-        #region Public Prop
+
         public Material material;
         public KeyCode enableUIKey = KeyCode.U;
         public bool enableUI = false;
-        [Header("UI")]
         [Range(10, 100)] public int windowWidth = 30;
         [Range(10, 100)] public int windowHeight = 60;
         public GameObject father;
         public AURW_FreeCameraController freeCameraController;
-        [Header("Tabs")]
         public GameObject surfaceTab;
         public GameObject normalTab;
         public GameObject foamTab;
-        [Header("")]
         public TMP_InputField nearColorHexCode;
         public RawImage nearColorImage;
         public TMP_InputField waterBaseHexCode;
@@ -36,7 +33,6 @@ namespace aurw
         public TMP_InputField refractionInput;
         public TMP_InputField stainsColorHexCode;
         public RawImage stainsColorImage;
-        [Header("")]
         public Toggle enableNormals;
         public Button mainNormalButton;
         public RawImage mainNormalImage;
@@ -46,17 +42,15 @@ namespace aurw
         public RawImage bigNormalImage;
         public Slider normalStrengthSlider;
         public TMP_Text normalStrengthText;
-        [Header("")]
         public TMP_InputField depthDistanceInput;
         public Slider foamDistanceSlider;
         public TMP_Text foamDistanceText;
         public Slider foamVolumeSlider;
         public TMP_Text foamVolumeValue;
-        [Header("Normal Maps")]
         public Texture2D[] textures;
         public Texture2D[] textureSprites;
-        #endregion
-        /// Privates ///
+
+
         private int mainNormalStatus = 4;
         private int secondNormalStatus = 4;
         private int bigNormalStatus = 1;
@@ -77,7 +71,7 @@ namespace aurw
             UpdateColorFromHex(specularColorHexCode, specularColorImage, "_Specular");
 
         }
-        // Update is called once per frame
+
         void Update()
         {
             UpdateColors();
@@ -170,17 +164,17 @@ namespace aurw
         {
             switch (textureType)
             {
-                case 0: // Main Normal
+                case 0:
                     mainNormalStatus = ValidateNumberTexture(mainNormalStatus);
                     ApplyTexture(mainNormalStatus, "_Main_Normal", mainNormalImage);
                     break;
 
-                case 1: // Second Normal
+                case 1:
                     secondNormalStatus = ValidateNumberTexture(secondNormalStatus);
                     ApplyTexture(secondNormalStatus, "_Second_Normal", secondNormalImage);
                     break;
 
-                case 2: // Big Normal
+                case 2:
                     bigNormalStatus = ValidateNumberTexture(bigNormalStatus);
                     ApplyTexture(bigNormalStatus, "_Big_Normal", bigNormalImage);
                     break;
@@ -213,7 +207,7 @@ namespace aurw
         {
             int newStatus = currentStatus + 1;
 
-            // Usamos el mínimo entre los dos arrays para asegurar compatibilidad
+
             int maxIndex = Mathf.Min(textures.Length, textureSprites.Length) - 1;
 
             if (newStatus > maxIndex)

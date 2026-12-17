@@ -63,7 +63,7 @@ Shader "Terra Drive/Forest Horizon"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 half3 normal = normalize(input.normal);
-                // A small vertical term prevents smearing the rock texture down steep faces.
+                
                 float2 p = input.world.xz + input.world.y * float2(.55,.41);
                 half3 rock = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, p / 18.0).rgb * _RockTint.rgb;
                 half3 moss = SAMPLE_TEXTURE2D(_Moss, sampler_Moss, p / 12.0).rgb * _MossTint.rgb;

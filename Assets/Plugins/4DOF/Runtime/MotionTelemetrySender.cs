@@ -1,114 +1,214 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Threading;
-using System.Diagnostics;
 
 namespace _4DOF
 {
-    /// <summary>Imported X-DOF format: six doubles, no header/acknowledgement.
-    /// Not started by Terra Drive. An open map does not prove a receiver exists.</summary>
     public sealed class MotionTelemetrySender : IDisposable
     {
         public const string MapName = "2DOFMemoryDataGrabber";
         public const int SendIntervalMs = 20;
         public const int PayloadBytes = sizeof(double) * MotionTelemetryData.ChannelCount;
         public MotionTelemetryData Data { get; } = new MotionTelemetryData();
-        public bool WorkerAlive { get { lock(_lifecycle) return _thread != null && _thread.IsAlive; } }
-        public bool IsSending => _running && _thread != null && _thread.IsAlive;
-        public bool SharedMemoryOpened => _opened;
-        public string LastError => _error;
-        public string Channel => _channel;
-        public long PacketsWritten => Interlocked.Read(ref _packets);
-        private readonly string _channel;
-        private readonly object _lifecycle = new object();
-        private Thread _thread;
-        private volatile bool _running, _opened;
-        private volatile string _error;
-        private long _packets;
-        private readonly object _sampleGate=new object();
-        private double _sampleTime,_sampleTtl;
-        public bool RequireFreshSamples {get;set;}
-        /// <summary>Timestamp must use Stopwatch seconds, never Unity scaled time.</summary>
-        public void Publish(float pitch,float roll,float yaw,float surge,float sway,float heave,double timestamp,double ttl)
+        public bool RequireFreshSamples { get; set; } = true;
+        public bool WorkerAlive => worker != null && worker.IsAlive;
+        public bool IsSending => running && WorkerAlive;
+        public bool ChannelConflict => conflict;
+        public string LastError => error;
+        public long PacketsWritten => Interlocked.Read(ref packets);
+
+        private readonly string channel;
+        private readonly object sample = new object ();
+        private Thread worker;
+        private volatile bool running;
+        private volatile bool conflict;
+        private volatile string error;
+        private long packets;
+        private double sampledAt;
+        private double lifetime;
+        public MotionTelemetrySender() : this(MapName)
         {
-            if(double.IsNaN(timestamp)||double.IsInfinity(timestamp)||double.IsNaN(ttl)||double.IsInfinity(ttl)||ttl<=0)throw new ArgumentException("Invalid sample freshness");
-            lock(_sampleGate){Data.Set(pitch,roll,yaw,surge,sway,heave);_sampleTime=timestamp;_sampleTtl=ttl;}
         }
 
-        public MotionTelemetrySender() : this(MapName) { }
-        private MotionTelemetrySender(string channel) => _channel = channel;
+        private MotionTelemetrySender(string name)
+        {
+            channel = name;
+        }
 
-        /// <summary>Same 48-byte writer on an isolated GUID-named channel only.
-        /// This factory cannot open the platform channel.</summary>
-        public static MotionTelemetrySender CreateDiagnosticSender(string channel)
+        public static MotionTelemetrySender CreateDiagnosticSender(string name)
         {
             const string prefix = "TerraDrive_XDOF_AUDIT_";
-            if (channel == null || !channel.StartsWith(prefix, StringComparison.Ordinal) ||
-                !Guid.TryParseExact(channel.Substring(prefix.Length), "N", out _))
-                throw new ArgumentException("A private TerraDrive_XDOF_AUDIT_<GUID> channel is required.", nameof(channel));
-            return new MotionTelemetrySender(channel);
+            if (name == null || !name.StartsWith(prefix, StringComparison.Ordinal) ||
+                    !Guid.TryParseExact(name.Substring(prefix.Length), "N", out _))
+            {
+                throw new ArgumentException("Expected a private audit channel.", nameof(name));
+            }
+            return new MotionTelemetrySender(name);
+        }
+
+        public void Publish(float pitch, float roll, float yaw, float surge, float sway, float heave, double timestamp,
+            double ttl)
+        {
+            if (!double.IsFinite(timestamp) || !double.IsFinite(ttl) || ttl <= 0)
+            {
+                throw new ArgumentException("Invalid sample time.");
+            }
+
+            lock (sample)
+            {
+                Data.Set(pitch, roll, yaw, surge, sway, heave);
+                sampledAt = timestamp;
+                lifetime = ttl;
+            }
         }
 
         public void Start()
         {
-            lock (_lifecycle)
+#if !UNITY_STANDALONE_WIN || UNITY_EDITOR
+            if (channel == MapName)
             {
-                if (_thread != null && _thread.IsAlive) return;
-                _error = null; _opened = false; _running = true; Interlocked.Exchange(ref _packets, 0);
-                _thread = new Thread(Loop) { IsBackground = true, Name = "4DOF telemetry sender" };
-                try { _thread.Start(); }
-                catch (Exception e) { _running = false; _thread = null; _error = e.GetType().Name + ": " + e.Message; }
+                error = "Real motion requires a Windows player.";
+                return;
             }
-        }
 
-        /// <summary>Retains the imported final-zero packet. This is NOT a certified
-        /// physical stop or a guarantee of smooth platform movement.</summary>
-        public void Stop()
-        {
-            lock (_lifecycle)
+#endif
+            if (WorkerAlive)
             {
-                _running = false;
-                if (_thread == null) return;
-                if (_thread.Join(SendIntervalMs * 10)) _thread = null;
-                else _error = "Sender is still closing; another worker will not be started.";
+                return;
             }
-        }
-        public void Dispose() => Stop();
-
-        private void Loop()
-        {
-            MemoryMappedFile file = null; MemoryMappedViewAccessor accessor = null;
-            var buffer = new double[MotionTelemetryData.ChannelCount];
+            error = null;
+            conflict = false;
+            running = true;
+            Interlocked.Exchange(ref packets, 0);
             try
             {
-                file = MemoryMappedFile.CreateOrOpen(_channel, PayloadBytes);
-                accessor = file.CreateViewAccessor(0, PayloadBytes); _opened = true;
-                while (_running)
+                worker = new Thread(Send)
                 {
-                    lock(_sampleGate)
-                    {
-                        double age=(double)Stopwatch.GetTimestamp()/Stopwatch.Frequency-_sampleTime;
-                        if(RequireFreshSamples&&(_sampleTtl<=0||age<0||age>_sampleTtl))throw new InvalidOperationException("Source sample expired; writer stopped (not a certified physical stop).");
-                        if (!Data.TryCopyFinite(buffer)) throw new InvalidOperationException("Non-finite telemetry: publication stopped.");
-                    }
-                    accessor.WriteArray(0, buffer, 0, buffer.Length);
-                    Interlocked.Increment(ref _packets);
-                    // Exact university reference: relative 20 ms wait after each write.
-                    // Actual cadence depends on Windows scheduling; never catch up in bursts.
+                    IsBackground = true,
+                    Name = "4DOF"
+                };
+                worker.Start();
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+                running = false;
+            }
+        }
+
+        public void Stop()
+        {
+            running = false;
+            if (WorkerAlive && !worker.Join(200))
+            {
+                error = "Writer is still closing.";
+            }
+        }
+
+        public void Dispose() => Stop();
+        private MemoryMappedFile Open()
+        {
+            try
+            {
+                return MemoryMappedFile.OpenExisting(channel, MemoryMappedFileRights.ReadWrite);
+            }
+            catch (FileNotFoundException)
+            {
+                return MemoryMappedFile.CreateOrOpen(channel, PayloadBytes);
+            }
+        }
+
+        private bool Unchanged(MemoryMappedViewAccessor view, double[] expected, double[] actual)
+        {
+            view.ReadArray(0, actual, 0, actual.Length);
+            for (int i = 0; i < actual.Length; i++)
+            {
+                if (!actual[i].Equals(expected[i]))
+                {
+                    conflict = true;
+                    error = "Another writer changed the channel.";
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private bool ReadSample(double[] values)
+        {
+            lock (sample)
+            {
+                double age = (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency - sampledAt;
+                if ((RequireFreshSamples || channel == MapName) && (age < 0 || age > lifetime))
+                {
+                    error = "Sample expired.";
+                    return false;
+                }
+                if (!Data.TryCopyFinite(values))
+                {
+                    error = "Invalid motion sample.";
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        private void Send()
+        {
+            try
+            {
+                string key = channel + "_Writer";
+                if (channel == MapName)
+                {
+                    key = "TerraDrive_XDOF_ProductionWriter";
+                }
+
+                using var lease = new Mutex(false, key, out bool created);
+                if (!created)
+                {
+                    conflict = true;
+                    error = "Another writer owns the channel.";
+                    return;
+                }
+
+                using var file = Open();
+                using var view = file.CreateViewAccessor(0, PayloadBytes);
+                WritePackets(view);
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+            }
+            finally
+            {
+                running = false;
+            }
+        }
+
+        private void WritePackets(MemoryMappedViewAccessor view)
+        {
+            var values = new double[MotionTelemetryData.ChannelCount];
+            var previous = new double[values.Length];
+            view.ReadArray(0, values, 0, values.Length);
+            try
+            {
+                Thread.Sleep(SendIntervalMs);
+                while (running && Unchanged(view, values, previous) && ReadSample(values))
+                {
+                    view.WriteArray(0, values, 0, values.Length);
+                    Interlocked.Increment(ref packets);
                     Thread.Sleep(SendIntervalMs);
                 }
             }
-            catch (Exception e) { _error = e.GetType().Name + ": " + e.Message; }
             finally
             {
-                try
+                if (PacketsWritten > 0 && !conflict && Unchanged(view, values, previous))
                 {
-                    if (accessor != null) { Array.Clear(buffer, 0, buffer.Length); accessor.WriteArray(0, buffer, 0, buffer.Length); accessor.Flush(); }
+                    Array.Clear(values, 0, values.Length);
+                    view.WriteArray(0, values, 0, values.Length);
+                    view.Flush();
                 }
-                catch (Exception e) { _error = (_error == null ? "" : _error + "; ") + "Final packet: " + e.Message; }
-                try { accessor?.Dispose(); file?.Dispose(); }
-                catch (Exception e) { _error = (_error == null ? "" : _error + "; ") + "Cleanup: " + e.Message; }
-                _opened = false; _running = false;
             }
         }
     }

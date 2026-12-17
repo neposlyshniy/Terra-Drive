@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1953259897 &8574412962073106934
+TerrainLayer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Damp earth and litter
+  m_DiffuseTexture: {fileID: 2800000, guid: 088fedbae8cf8214d90cf10ab2f09542, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: 0e22d553f936fde41bb2c2990c3ea4d7, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: 818f3c3bb18a8bf4d8bdbd54d13cb4d2, type: 3}
+  m_TileSize: {x: 2.86, y: 2.86}
+  m_TileOffset: {x: 0, y: 0}
+  m_Specular: {r: 0, g: 0, b: 0, a: 0}
+  m_Metallic: 0
+  m_Smoothness: 0.23984998
+  m_NormalScale: 0.72
+  m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
+  m_DiffuseRemapMax: {x: 1.17, y: 1.18, z: 1.03, w: 1}
+  m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0.045}
+  m_MaskMapRemapMax: {x: 0, y: 1, z: 1, w: 0.57}
+  m_SmoothnessSource: 0
