@@ -1,9 +1,5 @@
 using System;
 using System.Threading;
-using System.Collections.Generic;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Layouts;
-using UnityEngine.InputSystem.HID;
 using MOZA;
 using TerraDrive.Motion;
 using UnityEngine;
@@ -17,61 +13,17 @@ namespace TerraDrive.Input.Moza
     internal sealed class MozaDevice
     {
         public static readonly MozaDevice Shared = new();
-        private readonly List<InputDeviceDescription> unsupported = new();
         private readonly object sync = new();
         private WheelFrame axes;
         private MozaButtonFrame buttons;
         private double lastRead;
         private volatile bool running;
-        private static bool IsWheel(InputDeviceDescription info)
-        {
-            if (info.manufacturer?.IndexOf("MOZA", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                info.product?.IndexOf("MOZA", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return true;
-            }
-            if (info.interfaceName != "HID" || string.IsNullOrEmpty(info.capabilities))
-            {
-                return false;
-            }
-            var hid = HID.HIDDeviceDescriptor.FromJson(info.capabilities);
-            return hid.vendorId == 0x346E;
-        }
-
-        private bool Connected()
-        {
-            foreach (var device in InputSystem.devices)
-            {
-                if (device.enabled && IsWheel(device.description))
-                {
-                    return true;
-                }
-            }
-
-            unsupported.Clear();
-            InputSystem.GetUnsupportedDevices(unsupported);
-            foreach (var info in unsupported)
-            {
-                if (IsWheel(info))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
 
         public void Check()
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            if (failed || !Connected())
-            {
-                if (running)
-                {
-                    Stop();
-                }
-                return;
-            }
-            if (running || thread != null && thread.IsAlive)
+            // Start the SDK before Unity receives its first HID event, even at rest.
+            if (failed || running || thread != null && thread.IsAlive)
             {
                 return;
             }
@@ -124,7 +76,9 @@ namespace TerraDrive.Input.Moza
         private static readonly object session = new();
         private static volatile bool failed;
         private Thread thread;
-        private float range;
+        private const float HalfRange = 450f;
+        private float lastSteer;
+        private bool haveSteer;
         private void Poll()
         {
             lock (session)
@@ -176,7 +130,8 @@ namespace TerraDrive.Input.Moza
 
         private void Clear()
         {
-            range = 0;
+            lastSteer = 0;
+            haveSteer = false;
             lock (sync)
             {
                 axes = default;
@@ -194,21 +149,13 @@ namespace TerraDrive.Input.Moza
                 Clear();
                 return;
             }
-            if (range == 0)
-            {
-                range = ReadRange();
-            }
-
-            float steer = data.steeringWheelAxle / 32767f;
-            if (range > 0 && float.IsFinite(data.fSteeringWheelAngle))
-            {
-                steer = data.fSteeringWheelAngle / range;
-            }
+            lastSteer = SteeringAxis(data.fSteeringWheelAngle, data.steeringWheelAxle, lastSteer, haveSteer);
+            haveSteer = true;
             var sample = new WheelFrame
             {
                 Received = now
             };
-            sample.Input.Steer = Mathf.Sign(steer) * Mathf.InverseLerp(.05f, 1, Mathf.Abs(steer));
+            sample.Input.Steer = lastSteer;
             sample.Input.Throttle = Pedal(data.throttle);
             sample.Input.Brake = Pedal(data.brake);
             lock (sync)
@@ -218,22 +165,18 @@ namespace TerraDrive.Input.Moza
             }
         }
 
-        private static float ReadRange()
+        // A 900 degree wheel has 450 degrees of travel either side of centre.
+        // Keep multi-turn angles intact. A signed HID endpoint can wrap to the opposite lock.
+        private static float SteeringAxis(float degrees, short raw, float previous, bool initialized)
         {
-            try
-            {
-                var error = ERRORCODE.NORMAL;
-                var limit = WheelApi.getMotorLimitAngle(ref error);
-                if (limit != null && error == ERRORCODE.NORMAL && limit.Item2 != 0)
-                {
-                    return Math.Abs((float)limit.Item2) * .5f;
-                }
-            }
-            catch (Exception error)
-            {
-                Debug.LogWarning("MOZA " + error.Message);
-            }
-            return -1;
+            float axis = float.IsFinite(degrees)
+                ? Mathf.Clamp(degrees / HalfRange, -1f, 1f)
+                : raw / (raw < 0 ? 32768f : 32767f);
+            if (!initialized) return axis;
+            // Do not accept a reversal across the wheel in one 10 ms poll.
+            // A real return passes through centre. Never promote a bad sample to full lock.
+            if (previous * axis < 0f && Mathf.Abs(axis) > .25f && Mathf.Abs(axis - previous) > .5f) return previous;
+            return axis;
         }
 
         private static float Pedal(short raw)

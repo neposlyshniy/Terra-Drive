@@ -83,7 +83,12 @@ namespace MotionCore.Vehicle.Controllers
 
 #endif
         private Buggy controller;
-        private void Awake() => controller = GetComponent<Buggy>();
+        private MotionCore.Vehicle.Input.VehicleInput driver;
+        private void Awake()
+        {
+            controller = GetComponent<Buggy>();
+            driver = GetComponent<MotionCore.Vehicle.Input.VehicleInput>();
+        }
         private void LateUpdate()
         {
             foreach (WheelBinding binding in wheels)
@@ -139,7 +144,10 @@ namespace MotionCore.Vehicle.Controllers
                 float.IsInfinity(steeringVisualRatio) ? 5f : Mathf.Clamp(steeringVisualRatio, 0.1f, 100f);
             float limit = float.IsNaN(steeringVisualLimit) ||
                 float.IsInfinity(steeringVisualLimit) ? 1080f : Mathf.Clamp(steeringVisualLimit, 90f, 2160f);
-            RequestedSteeringAngle = Mathf.Clamp(-roadWheelAngle * ratio, -limit, limit);
+            // The speed-dependent road-wheel angle is not the physical steering wheel angle.
+            RequestedSteeringAngle = driver != null && driver.AllowsHardwareDriving && !driver.ControlsLocked
+                ? -450f * Mathf.Clamp(controller.CurrentInput.Steer, -1f, 1f)
+                : Mathf.Clamp(-roadWheelAngle * ratio, -limit, limit);
 #if UNITY_EDITOR
             if (previewOwner != null)
             {

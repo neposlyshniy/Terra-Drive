@@ -417,7 +417,53 @@ namespace TerraDrive.VR
             Quaternion alignment = Quaternion.Euler(0, -yaw, 0);
             origin.transform.localRotation = alignment;
             origin.transform.localPosition = -(alignment * rawPosition);
+            lastHead = xrCamera.transform.localPosition;
+            pendingFrames = 0;
             IsCalibrated = true;
+        }
+
+        private Vector3 lastHead, pendingHead;
+        private int pendingFrames;
+
+        private void OnEnable() => Application.onBeforeRender += GuardHeadPosition;
+
+        // Sample after the pose driver. Compare tracking-space positions, never vehicle movement.
+        [BeforeRenderOrder(10000)]
+        private void GuardHeadPosition()
+        {
+            if (ActiveMode != ViewMode.VirtualReality || !IsCalibrated || IsTransitioning || !xrCamera) return;
+            FilterHeadPosition(xrCamera.transform, origin.transform, HasHeadPose());
+        }
+
+        private void FilterHeadPosition(Transform head, Transform rig, bool tracked)
+        {
+            var position = head.localPosition;
+            if (!tracked || !float.IsFinite(position.sqrMagnitude))
+            {
+                pendingFrames = 0;
+                head.localPosition = lastHead;
+                return;
+            }
+            if ((position - lastHead).sqrMagnitude <= .25f * .25f)
+            {
+                pendingFrames = 0;
+                lastHead = position;
+                return;
+            }
+
+            // Reject isolated spikes. If the runtime changed its tracking origin, compensate
+            // the translation once without overriding head rotation or the saved seat offset.
+            if ((position - pendingHead).sqrMagnitude > .08f * .08f) pendingFrames = 0;
+            pendingHead = position;
+            if (++pendingFrames < 4)
+            {
+                head.localPosition = lastHead;
+                return;
+            }
+            rig.position += head.parent.TransformVector(lastHead - position);
+            lastHead = position;
+            pendingFrames = 0;
+            Debug.Log("Terra Drive VR: compensated tracking position discontinuity");
         }
 
         public void RecenterSeatedView()
@@ -545,6 +591,7 @@ namespace TerraDrive.VR
 
         private void OnDisable()
         {
+            Application.onBeforeRender -= GuardHeadPosition;
             if (captured && !quitting)
             {
                 Shutdown();
